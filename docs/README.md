@@ -14,6 +14,7 @@ Connect your reMarkable tablet to Obsidian. Sync notebook pages as images with f
 - Support for self-hosted [rmfakecloud](https://github.com/ddvk/rmfakecloud) servers
 - Browse notebooks in a sidebar panel with folder hierarchy
 - Sync individual, selected, or all notebooks at once with status tracking
+- Sync one notebook by name from a script or an AI agent, through [Obsidian's command line](usage.md#syncing-from-the-command-line)
 - Fuzzy search and filtering across notebooks
 - Render pages as JPEG, PNG, or WebP images with configurable quality
 - Export each notebook as a PDF

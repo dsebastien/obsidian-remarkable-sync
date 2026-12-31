@@ -3,6 +3,8 @@ import type { App, FuzzyMatch } from 'obsidian'
 import type { RemarkableSyncPlugin } from '../plugin'
 import type { NotebookSummary } from '../domain/notebook'
 import { notebookDisplayPath } from '../domain/notebook'
+import type { SingleNotebookSyncHost } from '../services/sync/single-notebook-sync'
+import { listSyncableNotebooks, syncSingleNotebook } from '../services/sync/single-notebook-sync'
 import { log } from '../../utils/log'
 
 class NotebookSuggestModal extends FuzzySuggestModal<NotebookSummary> {
@@ -37,37 +39,21 @@ class NotebookSuggestModal extends FuzzySuggestModal<NotebookSummary> {
     }
 }
 
-export async function syncNotebook(plugin: RemarkableSyncPlugin): Promise<void> {
-    if (!plugin.isConnected) {
-        new Notice('Not connected to reMarkable cloud')
-        return
-    }
-
-    new Notice('Fetching notebook list...')
-
+export async function syncNotebook(
+    plugin: SingleNotebookSyncHost & Pick<RemarkableSyncPlugin, 'app'>
+): Promise<void> {
     try {
-        const listing = await plugin.cloudService.listDocuments()
-
-        if (listing.error) {
-            new Notice(`Could not list notebooks: ${listing.error}`)
+        const listed = await listSyncableNotebooks(plugin, () => {
+            new Notice('Fetching notebook list...')
+        })
+        if ('error' in listed) {
+            new Notice(listed.error)
             return
         }
 
-        const notebooks = listing.notebooks
-        if (notebooks.length === 0) {
-            new Notice('No notebooks found')
-            return
-        }
-
-        new NotebookSuggestModal(plugin.app, notebooks, (notebook) => {
+        new NotebookSuggestModal(plugin.app, listed.notebooks, (notebook) => {
             new Notice(`Syncing ${notebook.visibleName}...`)
-            void plugin.pipelineService.processNotebook(notebook, (progress) => {
-                if (progress.status === 'done') {
-                    log(`Synced ${notebook.visibleName}`, 'info')
-                } else if (progress.status === 'error') {
-                    log(`Failed to sync ${notebook.visibleName}: ${progress.error}`, 'error')
-                }
-            })
+            void syncSingleNotebook(plugin, notebook)
         }).open()
     } catch (error) {
         log('Failed to fetch notebooks for sync', 'error', error)

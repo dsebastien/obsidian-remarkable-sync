@@ -13,6 +13,13 @@ function nb(visibleName: string, folderPath = '', id?: string): NotebookSummary 
     }
 }
 
+/** The cloud can list an entry whose metadata has no name, or one that is no text. */
+function withoutName(visibleName: unknown, folderPath = ''): NotebookSummary {
+    const entry = nb('', folderPath, 'no name')
+    Reflect.set(entry, 'visibleName', visibleName)
+    return entry
+}
+
 const rootWork = nb('Work')
 const folderWork = nb('Work', 'Folder')
 const deepWork = nb('Work', 'Folder/Sub')
@@ -90,6 +97,29 @@ describe('notebookPathToType', () => {
         for (const notebook of all) {
             expect(findNotebooks(all, notebookPathToType(notebook, all))).toEqual([notebook])
         }
+    })
+})
+
+describe('an entry whose name is not a text', () => {
+    test.each([
+        [undefined, 'undefined'],
+        [null, 'null'],
+        [42, '42']
+    ])('%p is skipped', (visibleName, asText) => {
+        const all = [
+            withoutName(visibleName),
+            rootWork,
+            withoutName(visibleName, 'Folder'),
+            journal
+        ]
+
+        expect(findNotebooks(all, 'Work')).toEqual([rootWork])
+        expect(findNotebooks(all, '/Work')).toEqual([rootWork])
+        expect(findNotebooks(all, `Folder/${asText}`)).toEqual([])
+        expect(nearNotebooks(all, 'Wrok')).toEqual([rootWork])
+        expect(nearNotebooks(all, `Folder/${asText}`)).toEqual([])
+        expect(notebookPathToType(rootWork, all)).toBe('/Work')
+        expect(notebookPathToType(journal, all)).toBe('Folder/My journal')
     })
 })
 

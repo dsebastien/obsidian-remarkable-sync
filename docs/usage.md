@@ -75,7 +75,7 @@ Good to know:
 - **Git Bash on Windows** changes a value that starts with `/` into a Windows path. Put `MSYS_NO_PATHCONV=1` before the command there.
 - **Two notebooks with the same name in the same folder** cannot be told apart by name. The answer says so and nothing is synced. Rename one of them on the reMarkable, or sync it from the panel.
 - **A notebook that is called `true`** needs its full path (`name="/true"`), because Obsidian passes `true` for a flag without a value.
-- **Run the commands one after the other**, also for different notebooks. Each one reads the whole notebook list, so many at the same moment send many requests to the reMarkable cloud, which can then refuse them. Two syncs of the same notebook, also one from the panel or an automatic one, can get in each other's way while they create its files. One of them then reports an error: run it again.
+- **Run the commands one after the other**, also for different notebooks. Each one reads the whole notebook list, so many at the same moment send many requests to the reMarkable cloud, which can then refuse them. Two syncs of the same notebook at the same moment, also one from the panel or an automatic one, can get in each other's way. One of them can report an error, but it can also happen that both report success and a page keeps its older version. Run the command once more when both have ended.
 
 ## Using the Panel
 

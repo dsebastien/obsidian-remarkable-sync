@@ -140,6 +140,30 @@ describe('finding the notebook', () => {
     })
 })
 
+describe('an entry in the cloud without a name', () => {
+    const unnamed = listedNotebook('', '', 'unnamed')
+    Reflect.deleteProperty(unnamed, 'visibleName')
+
+    test('does not stop the sync of another notebook, or the help for its name', async () => {
+        const { answer, synced } = await ask('Folder/Work', [unnamed, ...library])
+        expect(answer).toBe('Synced "Folder/Work": 12 pages')
+        expect(synced).toEqual([folderWork])
+
+        expect((await ask('Work', [unnamed, ...library])).answer).toStartWith(
+            'Error: 2 notebooks match "Work"; nothing was synced. '
+        )
+        expect((await ask('Wrok', [unnamed, ...library])).answer).toEndWith(
+            'Did you mean: "/Work", "Folder/Work"?'
+        )
+    })
+
+    test('alone, is no match', async () => {
+        expect((await ask('Work', [unnamed])).answer).toBe(
+            'Error: No notebook is called "Work"; the name must match exactly.'
+        )
+    })
+})
+
 describe('a missing name', () => {
     test.each([[{}], [{ name: '' }], [{ name: '  ' }], [{ name: 'true' }]])(
         '%p shows the usage, without asking the cloud',

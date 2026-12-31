@@ -12,6 +12,15 @@ function sameEncoding(text: string): string {
     return text.normalize('NFC')
 }
 
+/**
+ * The notebooks that somebody can name. The metadata in the cloud can lack a
+ * name, or hold one that is no text, and the listing hands it on as it is. One
+ * such entry must not stop the search for all the others.
+ */
+function withName(notebooks: readonly NotebookSummary[]): NotebookSummary[] {
+    return notebooks.filter((nb) => 'string' === typeof nb.visibleName)
+}
+
 /** The path from the root, with the leading slash that no short form has. */
 function fullPath(notebook: NotebookSummary): string {
     return `/${sameEncoding(notebookDisplayPath(notebook))}`
@@ -29,13 +38,14 @@ export function findNotebooks(
     wanted: string
 ): NotebookSummary[] {
     const text = sameEncoding(wanted)
+    const named = withName(notebooks)
     if (text.startsWith('/')) {
-        const byPath = notebooks.filter((nb) => fullPath(nb) === text)
+        const byPath = named.filter((nb) => fullPath(nb) === text)
         if (byPath.length > 0) {
             return byPath
         }
     }
-    return notebooks.filter(
+    return named.filter(
         (nb) =>
             sameEncoding(nb.visibleName) === text || sameEncoding(notebookDisplayPath(nb)) === text
     )
@@ -77,7 +87,7 @@ export function nearNotebooks(
 ): NotebookSummary[] {
     const text = comparable(wanted.replace(/^\//, ''))
     const near = new Map<string, { notebook: NotebookSummary; distance: number }>()
-    for (const notebook of notebooks) {
+    for (const notebook of withName(notebooks)) {
         const distance = Math.min(
             distanceIfNear(text, comparable(notebook.visibleName)),
             distanceIfNear(text, comparable(notebookDisplayPath(notebook)))

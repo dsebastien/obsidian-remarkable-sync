@@ -204,10 +204,14 @@ export function parseDocument(
         const pageIds = extractPageOrder(content) ?? [...rmFilesByPageId.keys()]
 
         const sourceDocument = extractSourceDocument(files, content)
+        const fileType = content?.fileType
+        const missingSource =
+            !sourceDocument && ('pdf' === fileType || 'epub' === fileType) ? fileType : undefined
         const sourcePageMap = extractSourcePageMap(content)
 
         // Parse each page's .rm file
         const pages: Page[] = []
+        let unreadablePages = 0
         for (let i = 0; i < pageIds.length; i++) {
             const pageId = pageIds[i]
             if (!pageId) continue
@@ -228,6 +232,7 @@ export function parseDocument(
                 const sourcePageIndex = sourcePageMap.get(pageId)
                 pages.push(undefined === sourcePageIndex ? page : { ...page, sourcePageIndex })
             } catch (error) {
+                unreadablePages++
                 log(`Failed to parse page ${pageId}`, 'warn', error)
             }
         }
@@ -239,7 +244,9 @@ export function parseDocument(
             lastModified: metadata.lastModified,
             pageCount: pages.length,
             pages,
+            ...(unreadablePages > 0 ? { unreadablePages } : {}),
             ...(sourceDocument ? { sourceDocument } : {}),
+            ...(missingSource ? { missingSource } : {}),
             // The screen sets the scale from .rm units to PDF points, so a
             // document written on a Paper Pro is not placed as if it came from
             // a reMarkable 2.

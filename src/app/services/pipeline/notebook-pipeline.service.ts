@@ -1,7 +1,7 @@
 import { Notice } from 'obsidian'
 import { log } from '../../../utils/log'
 import type { RemarkableSyncPlugin } from '../../plugin'
-import type { NotebookSummary } from '../../domain/notebook'
+import type { Notebook, NotebookSummary } from '../../domain/notebook'
 import { parseCloudTimestamp } from '../../domain/sync-state'
 import { pageHasContent } from '../parser/rm-file-parser'
 import { parseDocument } from '../parser/document-parser.service'
@@ -28,7 +28,7 @@ export interface PipelineProgress {
     totalPages: number
     /** Content pages that failed to render and were dropped from the output */
     failedPages?: number
-    /** With `done`: an expected PDF that was not written, and why */
+    /** With `done`: content or an expected PDF that was not written, and why */
     warnings?: readonly string[]
     error?: string
 }
@@ -53,6 +53,25 @@ export interface PipelineDeps {
     writeMarkdownNote: typeof writeMarkdownNote
     buildPdf: typeof buildPdf
     annotateSourcePdf: typeof annotateSourcePdf
+}
+
+/**
+ * What the cloud holds of a document and the output will not have. The parser
+ * only logs it, so without this a sync that lost a page would look clean.
+ */
+function describeLosses({ unreadablePages = 0, missingSource }: Notebook): string[] {
+    const losses: string[] = []
+    if (unreadablePages > 0) {
+        losses.push(
+            1 === unreadablePages
+                ? '1 page could not be read, so it is missing'
+                : `${unreadablePages} pages could not be read, so they are missing`
+        )
+    }
+    if (missingSource) {
+        losses.push(`the reMarkable cloud did not have the original ${missingSource.toUpperCase()}`)
+    }
+    return losses
 }
 
 export function createNotebookPipelineService(
@@ -111,6 +130,8 @@ export function createNotebookPipelineService(
                 return false
             }
 
+            const losses = describeLosses(parsed)
+
             // Filter out blank pages
             const contentPages = parsed.pages.filter(pageHasContent)
 
@@ -119,7 +140,12 @@ export function createNotebookPipelineService(
             const writesSourceOnly = undefined !== parsed.sourceDocument
             if (contentPages.length === 0 && !writesSourceOnly) {
                 new Notice(`${notebook.visibleName}: No pages with content found`)
-                onProgress({ status: 'done', currentPage: 0, totalPages: 0 })
+                onProgress({
+                    status: 'done',
+                    currentPage: 0,
+                    totalPages: 0,
+                    ...(losses.length > 0 ? { warnings: losses } : {})
+                })
                 return true
             }
 
@@ -149,7 +175,7 @@ export function createNotebookPipelineService(
                 currentPage: totalPages,
                 totalPages,
                 failedPages,
-                warnings
+                warnings: [...losses, ...warnings]
             })
             if (failedPages > 0) {
                 new Notice(

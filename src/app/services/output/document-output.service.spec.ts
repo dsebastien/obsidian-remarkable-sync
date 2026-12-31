@@ -502,6 +502,18 @@ describe('an expected PDF that was not written', () => {
         expect(notices).toEqual([`Book: ${reason}`])
     })
 
+    test('ink that the annotated copy does not have, without a notice', async () => {
+        const { warnings } = await runSourceBacked(createHarness(), {}, [
+            sourcePage(0, 0),
+            sourcePage(1)
+        ])
+
+        expect(warnings).toEqual([
+            '1 of 2 pages with ink match no page of the source PDF, so the annotated copy does not have them'
+        ])
+        expect(notices).toEqual([])
+    })
+
     test('nothing to say when every expected file was written', async () => {
         const notebook = await run(createHarness(), { savePdf: true })
         const source = await runSourceBacked(createHarness(), {}, [sourcePage(0, 0)])

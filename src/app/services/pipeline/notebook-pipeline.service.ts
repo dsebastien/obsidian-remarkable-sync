@@ -30,6 +30,12 @@ export interface PipelineProgress {
     failedPages?: number
     /** With `done`: at least one file of the document is in the vault */
     wroteFiles?: boolean
+    /**
+     * With `done`: a failure kept something out of the vault: pages that could
+     * not be read, a missing original, a PDF that could not be built. Not set
+     * for what the settings leave out.
+     */
+    contentLost?: boolean
     /** With `done`: content or an expected PDF that was not written, and why */
     warnings?: readonly string[]
     error?: string
@@ -146,13 +152,13 @@ export function createNotebookPipelineService(
                     status: 'done',
                     currentPage: 0,
                     totalPages: 0,
-                    ...(losses.length > 0 ? { warnings: losses } : {})
+                    ...(losses.length > 0 ? { contentLost: true, warnings: losses } : {})
                 })
                 return true
             }
 
             // Step 3: Render each page and write the enabled outputs
-            const { totalPages, failedPages, wroteFiles, warnings } = await renderAndWritePages(
+            const output = await renderAndWritePages(
                 {
                     pages: contentPages,
                     notebookName: notebook.visibleName,
@@ -171,6 +177,7 @@ export function createNotebookPipelineService(
                 },
                 deps
             )
+            const { totalPages, failedPages, wroteFiles, warnings } = output
 
             onProgress({
                 status: 'done',
@@ -178,6 +185,7 @@ export function createNotebookPipelineService(
                 totalPages,
                 failedPages,
                 wroteFiles,
+                contentLost: losses.length > 0 || output.pdfFailed,
                 warnings: [...losses, ...warnings]
             })
             if (failedPages > 0) {

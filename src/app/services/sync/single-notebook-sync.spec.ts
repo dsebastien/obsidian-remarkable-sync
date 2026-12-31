@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { describeListing, failedListing } from '../../domain/notebook'
-import { fakeSyncHost, listedNotebook, syncFails, syncsPages } from './fixtures/fake-sync-host'
+import {
+    fakeSyncHost,
+    listedNotebook,
+    losesContent,
+    syncFails,
+    syncsPages
+} from './fixtures/fake-sync-host'
 import { listSyncableNotebooks, syncSingleNotebook } from './single-notebook-sync'
 
 const work = listedNotebook('Work', 'Folder')
@@ -76,6 +82,7 @@ describe('syncSingleNotebook', () => {
             totalPages: 12,
             failedPages: 2,
             wroteFiles: true,
+            contentLost: false,
             warnings: []
         })
         expect(fake.synced).toEqual([work])
@@ -90,11 +97,12 @@ describe('syncSingleNotebook', () => {
     })
 
     test('reports a file that the sync could not write', async () => {
-        const { host } = fakeSyncHost({ sync: syncsPages(3, 0, ['failed to build the PDF']) })
+        const { host } = fakeSyncHost({ sync: losesContent(3, ['failed to build the PDF'], true) })
         expect(await syncSingleNotebook(host, work)).toEqual({
             totalPages: 3,
             failedPages: 0,
             wroteFiles: true,
+            contentLost: true,
             warnings: ['failed to build the PDF']
         })
     })

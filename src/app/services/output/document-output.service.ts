@@ -68,6 +68,8 @@ export interface RenderAndWriteResult {
     /** Content pages that failed to render and were dropped from every output */
     failedPages: number
     pdfWritten: boolean
+    /** Rendered pages should have become a PDF, and it could not be built */
+    pdfFailed: boolean
     /** The source file was written through to the vault unmodified */
     sourceWritten: boolean
     /** An annotated copy of the source was written */
@@ -221,6 +223,7 @@ export async function renderAndWritePages(
     }
 
     let pdfWritten = false
+    let pdfFailed = false
     let sourceWritten = false
     let annotatedWritten = false
     let annotationsUnplaced = false
@@ -306,6 +309,7 @@ export async function renderAndWritePages(
             )
             pdfWritten = true
         } else {
+            pdfFailed = true
             warn('failed to build the PDF')
             log(`Failed to build the PDF for ${notebookName}`, 'error')
         }
@@ -381,6 +385,7 @@ export async function renderAndWritePages(
         totalPages,
         failedPages,
         pdfWritten,
+        pdfFailed,
         sourceWritten,
         annotatedWritten,
         annotationsUnplaced,

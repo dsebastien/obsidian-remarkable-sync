@@ -75,9 +75,18 @@ describe('syncSingleNotebook', () => {
         expect(await syncSingleNotebook(fake.host, work)).toEqual({
             totalPages: 12,
             failedPages: 2,
+            wroteFiles: true,
             warnings: []
         })
         expect(fake.synced).toEqual([work])
+    })
+
+    test('reports that no file was written', async () => {
+        const { host } = fakeSyncHost({ sync: syncsPages(3, 3) })
+        expect(await syncSingleNotebook(host, work)).toMatchObject({
+            failedPages: 3,
+            wroteFiles: false
+        })
     })
 
     test('reports a file that the sync could not write', async () => {
@@ -85,6 +94,7 @@ describe('syncSingleNotebook', () => {
         expect(await syncSingleNotebook(host, work)).toEqual({
             totalPages: 3,
             failedPages: 0,
+            wroteFiles: true,
             warnings: ['failed to build the PDF']
         })
     })

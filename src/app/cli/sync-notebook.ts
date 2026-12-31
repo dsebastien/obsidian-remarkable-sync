@@ -76,10 +76,17 @@ async function syncByName(host: SingleNotebookSyncHost, name: string | undefined
     if ('error' in result) {
         return `Error: Could not sync "${path}": ${withoutCredentials(result.error)}`
     }
-    // Obsidian shows these as notices, which the caller cannot see. Without
-    // them, a PDF that is not there would look like a clean sync.
+    const { totalPages, failedPages, wroteFiles } = result
+    // Obsidian shows these as notices or only logs them, and the caller sees
+    // neither. Without them, a PDF that is not there would look like a clean
+    // sync.
     const warnings = result.warnings.map((warning) => `. Warning: ${warning}`).join('')
-    return `Synced "${path}": ${describePages(result.totalPages, result.failedPages)}${warnings}`
+    // The pipeline is done, and stores that it is. Whoever asked for the
+    // notebook got nothing, and reads the first word.
+    if (totalPages > 0 && failedPages === totalPages && !wroteFiles) {
+        return `Error: Could not sync "${path}": ${describeNoPage(totalPages)}${warnings}`
+    }
+    return `Synced "${path}": ${describePages(totalPages, failedPages)}${warnings}`
 }
 
 function describeNoMatch(name: string, notebooks: readonly NotebookSummary[]): string {
@@ -121,6 +128,12 @@ function describePages(total: number, failed: number): string {
     return failed > 0
         ? `${total - failed} of ${pages(total)}; ${pages(failed)} failed to render`
         : pages(total)
+}
+
+function describeNoPage(total: number): string {
+    return 1 === total
+        ? 'its only page with content could not be rendered'
+        : `none of its ${total} pages could be rendered`
 }
 
 function pages(count: number): string {

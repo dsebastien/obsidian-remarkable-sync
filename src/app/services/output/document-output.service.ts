@@ -82,11 +82,13 @@ export interface RenderAndWriteResult {
     typedTextNoteWritten: boolean
     /** A markdown note listing the text highlights was written */
     highlightsNoteWritten: boolean
+    /** At least one file of the document is in the vault, of any kind */
+    wroteFiles: boolean
     /**
      * What is missing from the output, and why, for a caller that sees neither
      * notices nor the log: an expected PDF that was not written (the text of
-     * the notice without the name of the document), or ink that the annotated
-     * copy does not have.
+     * the notice without the name of the document), ink that the annotated copy
+     * does not have, or a document of which no page could be rendered.
      */
     warnings: readonly string[]
 }
@@ -151,6 +153,7 @@ export async function renderAndWritePages(
 
     const totalPages = pages.length
     let failedPages = 0
+    let imagesWritten = false
     const pdfPages: PdfPageImage[] = []
 
     for (let i = 0; i < pages.length; i++) {
@@ -202,6 +205,7 @@ export async function renderAndWritePages(
                 imageData,
                 looseFormat
             )
+            imagesWritten = true
         }
 
         if (assemblePdf && pdfData) {
@@ -337,6 +341,18 @@ export async function renderAndWritePages(
         typedTextNoteWritten = true
     }
 
+    const otherFiles = [
+        sourceWritten && 'the original',
+        annotatedWritten && 'the annotated copy',
+        highlightsNoteWritten && 'the highlights note',
+        typedTextNoteWritten && 'the typed text note'
+    ].filter((file) => false !== file)
+    if (totalPages > 0 && failedPages === totalPages && otherFiles.length > 0) {
+        warnings.push(
+            `no page could be rendered, so only this was written: ${otherFiles.join(', ')}`
+        )
+    }
+
     return {
         totalPages,
         failedPages,
@@ -346,6 +362,7 @@ export async function renderAndWritePages(
         annotationsUnplaced,
         highlightsNoteWritten,
         typedTextNoteWritten,
+        wroteFiles: imagesWritten || pdfWritten || otherFiles.length > 0,
         warnings
     }
 }

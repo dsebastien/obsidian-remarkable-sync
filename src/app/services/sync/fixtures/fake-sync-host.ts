@@ -44,6 +44,26 @@ export function syncsPages(
     }
 }
 
+/** A sync that is done, and lost `warnings` to a failure. */
+export function losesContent(
+    totalPages: number,
+    warnings: readonly string[],
+    wroteFiles: boolean
+): (onProgress: ProgressCallback) => Promise<boolean> {
+    return (onProgress) => {
+        onProgress({
+            status: 'done',
+            currentPage: totalPages,
+            totalPages,
+            failedPages: 0,
+            wroteFiles,
+            contentLost: true,
+            warnings
+        })
+        return Promise.resolve(true)
+    }
+}
+
 /** A sync that fails, with or without a reason. */
 export function syncFails(error?: string): (onProgress: ProgressCallback) => Promise<boolean> {
     return (onProgress) => {

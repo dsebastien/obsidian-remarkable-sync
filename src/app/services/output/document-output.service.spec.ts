@@ -467,8 +467,9 @@ const highlightedPage = (pageIndex: number, sourcePageIndex = 0): Page => ({
 describe('an expected PDF that was not written', () => {
     test('a notebook whose PDF cannot be built', async () => {
         const h = createHarness({ pdfBuildFails: true })
-        const { warnings } = await run(h, { saveImages: false, savePdf: true })
+        const { warnings, pdfFailed } = await run(h, { saveImages: false, savePdf: true })
 
+        expect(pdfFailed).toBe(true)
         expect(warnings).toEqual(['failed to build the PDF'])
         expect(notices).toEqual(['Notebook: failed to build the PDF'])
     })

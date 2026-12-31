@@ -76,15 +76,17 @@ async function syncByName(host: SingleNotebookSyncHost, name: string | undefined
     if ('error' in result) {
         return `Error: Could not sync "${path}": ${withoutCredentials(result.error)}`
     }
-    const { totalPages, failedPages, wroteFiles } = result
+    const { totalPages, failedPages, wroteFiles, contentLost } = result
     // Obsidian shows these as notices or only logs them, and the caller sees
     // neither. Without them, a PDF that is not there would look like a clean
     // sync.
     const warnings = result.warnings.map((warning) => `. Warning: ${warning}`).join('')
-    // The pipeline is done, and stores that it is. Whoever asked for the
-    // notebook got nothing, and reads the first word.
-    if (totalPages > 0 && failedPages === totalPages && !wroteFiles) {
-        return `Error: Could not sync "${path}": ${describeNoPage(totalPages)}${warnings}`
+    // The pipeline is done, also when a failure left nothing to write. Whoever
+    // asked for the notebook got nothing, and reads the first word.
+    const noPageRendered = totalPages > 0 && failedPages === totalPages
+    if (!wroteFiles && (noPageRendered || contentLost)) {
+        const reason = noPageRendered ? describeNoPage(totalPages) : 'no file was written'
+        return `Error: Could not sync "${path}": ${reason}${warnings}`
     }
     return `Synced "${path}": ${describePages(totalPages, failedPages)}${warnings}`
 }

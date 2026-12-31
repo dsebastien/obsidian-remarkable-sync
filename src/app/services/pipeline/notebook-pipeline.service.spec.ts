@@ -179,8 +179,21 @@ describe('processNotebook', () => {
         expect(harness.progress.at(-1)).toMatchObject({
             status: 'done',
             failedPages: 0,
+            wroteFiles: false,
+            contentLost: true,
             warnings: ['failed to build the PDF']
         })
+    })
+
+    test('what the settings leave out is not lost', async () => {
+        const harness = createHarness({
+            pages: [contentPage(0)],
+            settings: { savePdf: false, saveImages: false }
+        })
+
+        await harness.service.processNotebook(summary(), (p) => harness.progress.push(p))
+
+        expect(harness.progress.at(-1)).toMatchObject({ wroteFiles: false, contentLost: false })
     })
 
     test.each([
@@ -205,7 +218,11 @@ describe('processNotebook', () => {
 
             await harness.service.processNotebook(summary(), (p) => harness.progress.push(p))
 
-            expect(harness.progress.at(-1)).toMatchObject({ status: 'done', warnings })
+            expect(harness.progress.at(-1)).toMatchObject({
+                status: 'done',
+                contentLost: true,
+                warnings
+            })
         }
     })
 

@@ -4,6 +4,7 @@ import { failedListing } from '../domain/notebook'
 import {
     fakeSyncHost,
     listedNotebook,
+    losesContent,
     syncFails,
     syncsPages
 } from '../services/sync/fixtures/fake-sync-host'
@@ -222,6 +223,24 @@ describe('the outcome', () => {
         expect(answer).toBe(
             'Synced "/Work": 0 of 3 pages; 3 pages failed to render. Warning: only the original'
         )
+    })
+
+    test.each([
+        [0, '2 pages could not be read, so they are missing'],
+        [0, 'the reMarkable cloud did not have the original PDF'],
+        [3, 'failed to build the PDF']
+    ])('a failure that left no file is an error: %p %p', async (count, reason) => {
+        const lost = await ask('/Work', library, losesContent(count, [reason], false))
+        expect(lost.answer).toBe(
+            `Error: Could not sync "/Work": no file was written. Warning: ${reason}`
+        )
+        const partly = await ask('/Work', library, losesContent(3, [reason], true))
+        expect(partly.answer).toBe(`Synced "/Work": 3 pages. Warning: ${reason}`)
+    })
+
+    test('no file because of the settings is no error', async () => {
+        const { answer } = await ask('/Work', library, syncsPages(3, 0, ['both are off'], false))
+        expect(answer).toBe('Synced "/Work": 3 pages. Warning: both are off')
     })
 
     test('an error keeps what else is missing', async () => {

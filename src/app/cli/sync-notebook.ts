@@ -147,12 +147,37 @@ function quoted(paths: readonly string[]): string {
 /**
  * A reason can repeat the message of any error, and the answer goes to a
  * terminal, a log or a chat. Tokens are JSON Web Tokens, which start with
- * `eyJ`; a URL can hold a password or a signature.
+ * `eyJ`. An address is replaced as a whole: everything up to the next space.
  */
 function withoutCredentials(reason: string): string {
     return reason
+        .replace(/https?:\S+/gi, (address) => `[address]${punctuationAfter(address)}`)
         .replace(/\beyJ[\w.-]*/g, '[hidden]')
         .replace(/\bBearer\s+[^\s"',]+/gi, 'Bearer [hidden]')
-        .replace(/(https?:\/\/)[^\s/@]*@/gi, '$1')
-        .replace(/(https?:\/\/[^\s?#]+)[?#]\S*/gi, '$1')
+}
+
+/** What opens a bracket or a quote, by what closes it. */
+const OPENED_BY: Readonly<Record<string, string>> = {
+    ')': '(',
+    ']': '[',
+    '}': '{',
+    '>': '<',
+    '"': '"',
+    "'": "'",
+    '`': '`'
+}
+
+/**
+ * The punctuation at the end of `text`, an address with what follows it up to
+ * the next space, that belongs to the sentence around it. A bracket or a quote
+ * that opens inside the address also closes there.
+ */
+function punctuationAfter(text: string): string {
+    const [marks = ''] = /[.,;:!?)\]}>"'`]*$/.exec(text) ?? []
+    const address = text.slice(0, text.length - marks.length)
+    const lastOfAddress = [...marks].findLastIndex((mark) => {
+        const opening = OPENED_BY[mark]
+        return undefined !== opening && address.includes(opening)
+    })
+    return marks.slice(lastOfAddress + 1)
 }

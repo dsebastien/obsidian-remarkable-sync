@@ -32,6 +32,7 @@ interface Picker {
 
 const opened: Picker[] = []
 const openSpy = spyOn(obsidian.FuzzySuggestModal.prototype, 'open')
+const placeholderSpy = spyOn(obsidian.FuzzySuggestModal.prototype, 'setPlaceholder')
 const debugSpy = spyOn(console, 'debug')
 const errorSpy = spyOn(console, 'error')
 
@@ -42,6 +43,7 @@ beforeEach(() => {
     openSpy.mockImplementation(function (this: Picker) {
         opened.push(this)
     })
+    placeholderSpy.mockClear()
     debugSpy.mockReset()
     debugSpy.mockImplementation(() => {})
     errorSpy.mockReset()
@@ -75,6 +77,7 @@ describe('the "Sync a notebook" command', () => {
         expect(opened).toHaveLength(1)
         expect(opened[0]!.getItems()).toEqual([work, journal])
         expect(opened[0]!.getItemText(work)).toBe('Folder/Work')
+        expect(placeholderSpy.mock.calls).toEqual([['Select a notebook to sync...']])
         expect(fake.synced).toEqual([])
     })
 

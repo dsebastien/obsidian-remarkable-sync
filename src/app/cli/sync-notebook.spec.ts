@@ -125,10 +125,18 @@ describe('finding the notebook', () => {
         expect(synced).toEqual([])
     })
 
-    test('a match that differs only in case is a suggestion, not a match', async () => {
-        const { answer, synced } = await ask('my journal')
-        expect(answer).toContain('Did you mean: "Folder/My journal"?')
-        expect(synced).toEqual([])
+    test.each(['my journal', 'MY JOURNAL', 'My journal ', ' My journal'])(
+        '%p differs only in case or spaces: a suggestion, not a match',
+        async (name) => {
+            const { answer, synced } = await ask(name)
+            expect(answer).toEndWith('Did you mean: "Folder/My journal"?')
+            expect(synced).toEqual([])
+        }
+    )
+
+    test('a suggestion at the root has the slash that makes it work as input', async () => {
+        const { answer } = await ask('Wrok')
+        expect(answer).toEndWith('Did you mean: "/Work", "Folder/Work"?')
     })
 })
 
@@ -277,21 +285,24 @@ describe('the answer is always one safe line', () => {
     })
 
     test.each([
-        `Bad answer: ${TOKEN}`,
-        `Unexpected token, "${TOKEN.slice(0, 20)}"... is not valid JSON`,
-        `Refused: Authorization: Bearer abc123.secret`,
-        `Refused by https://someone:secret@cloud.example.com/sync?signature=secret`
-    ])('a reason never carries a credential: %p', async (reason) => {
+        [`Bad answer: ${TOKEN}`, 'Bad answer: [hidden]'],
+        [
+            `Unexpected token, "${TOKEN.slice(0, 20)}"... is not valid JSON`,
+            'Unexpected token, "[hidden]"... is not valid JSON'
+        ],
+        ['Refused: Authorization: Bearer abc123.secret', 'Refused: Authorization: Bearer [hidden]'],
+        [
+            'Refused by https://someone:secret@cloud.example.com/sync?signature=secret',
+            'Refused by https://cloud.example.com/sync'
+        ]
+    ])('a reason never carries a credential: %p', async (reason, safe) => {
         const fromSync = await ask('/Work', library, syncFails(reason))
         const fromListing = await syncNotebookFromCli(
             fakeSyncHost({ listing: () => Promise.resolve(failedListing(reason)) }).host,
             { name: '/Work' }
         )
-        for (const answer of [fromSync.answer, fromListing]) {
-            expect(answer).toStartWith('Error: ')
-            expect(answer).not.toContain('eyJ')
-            expect(answer).not.toContain('secret')
-        }
+        expect(fromSync.answer).toBe(`Error: Could not sync "/Work": ${safe}`)
+        expect(fromListing).toBe(`Error: Could not list notebooks: ${safe}`)
     })
 
     test('an ordinary reason stays as it is', async () => {

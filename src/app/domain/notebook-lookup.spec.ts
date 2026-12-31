@@ -101,6 +101,7 @@ describe('nearNotebooks', () => {
         ['work', [rootWork, folderWork]],
         ['/work', [rootWork, folderWork]],
         ['My Journal', [journal]],
+        ['MY JOURNAL', [journal]],
         ['journal', [journal]],
         ['Folder/My journl', [journal]],
         ['resume 2026', [nb('Résumé 2026')]]

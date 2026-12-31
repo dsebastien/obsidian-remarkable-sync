@@ -173,6 +173,25 @@ describe('the outcome', () => {
         expect(one.answer).toBe('Synced "/Work": 0 of 1 page; 1 page failed to render')
     })
 
+    test('an expected PDF that was not written is in the answer', async () => {
+        // The notice in Obsidian says it too, but a script does not see that.
+        const { answer } = await ask(
+            '/Work',
+            library,
+            syncsPages(2, 0, ['the source PDF is too large to annotate (over 80 MB)'])
+        )
+        expect(answer).toBe(
+            'Synced "/Work": 2 pages. Warning: the source PDF is too large to annotate (over 80 MB)'
+        )
+    })
+
+    test('failed pages and warnings are all in the answer', async () => {
+        const { answer } = await ask('/Work', library, syncsPages(12, 2, ['first', 'second']))
+        expect(answer).toBe(
+            'Synced "/Work": 10 of 12 pages; 2 pages failed to render. Warning: first. Warning: second'
+        )
+    })
+
     test('a sync that fails gives its reason', async () => {
         const { answer } = await ask('/Work', library, syncFails('Download failed'))
         expect(answer).toBe('Error: Could not sync "/Work": Download failed')

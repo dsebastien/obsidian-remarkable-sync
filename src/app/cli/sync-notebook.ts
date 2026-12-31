@@ -76,7 +76,10 @@ async function syncByName(host: SingleNotebookSyncHost, name: string | undefined
     if ('error' in result) {
         return `Error: Could not sync "${path}": ${withoutCredentials(result.error)}`
     }
-    return `Synced "${path}": ${describePages(result.totalPages, result.failedPages)}`
+    // Obsidian shows these as notices, which the caller cannot see. Without
+    // them, a PDF that is not there would look like a clean sync.
+    const warnings = result.warnings.map((warning) => `. Warning: ${warning}`).join('')
+    return `Synced "${path}": ${describePages(result.totalPages, result.failedPages)}${warnings}`
 }
 
 function describeNoMatch(name: string, notebooks: readonly NotebookSummary[]): string {

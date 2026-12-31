@@ -28,6 +28,8 @@ export interface PipelineProgress {
     totalPages: number
     /** Content pages that failed to render and were dropped from the output */
     failedPages?: number
+    /** With `done`: an expected PDF that was not written, and why */
+    warnings?: readonly string[]
     error?: string
 }
 
@@ -122,7 +124,7 @@ export function createNotebookPipelineService(
             }
 
             // Step 3: Render each page and write the enabled outputs
-            const { totalPages, failedPages } = await renderAndWritePages(
+            const { totalPages, failedPages, warnings } = await renderAndWritePages(
                 {
                     pages: contentPages,
                     notebookName: notebook.visibleName,
@@ -142,7 +144,13 @@ export function createNotebookPipelineService(
                 deps
             )
 
-            onProgress({ status: 'done', currentPage: totalPages, totalPages, failedPages })
+            onProgress({
+                status: 'done',
+                currentPage: totalPages,
+                totalPages,
+                failedPages,
+                warnings
+            })
             if (failedPages > 0) {
                 new Notice(
                     `${notebook.visibleName}: Processed ${totalPages - failedPages}/${totalPages} pages — ${failedPages} page${failedPages === 1 ? '' : 's'} failed to render`

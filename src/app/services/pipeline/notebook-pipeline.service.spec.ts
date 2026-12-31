@@ -46,6 +46,7 @@ function createHarness(config: {
     /** pageIndexes whose render fails (returns null) */
     failingPages?: number[]
     downloadFails?: string
+    pdfBuildFails?: boolean
     settings?: Partial<typeof DEFAULT_SETTINGS>
 }): Harness {
     const progress: PipelineProgress[] = []
@@ -96,7 +97,8 @@ function createHarness(config: {
             written.push(pageIndex)
             return Promise.resolve(`path-${pageIndex}`)
         },
-        buildPdf: (): Promise<ArrayBuffer | null> => Promise.resolve(new ArrayBuffer(8)),
+        buildPdf: (): Promise<ArrayBuffer | null> =>
+            Promise.resolve(config.pdfBuildFails ? null : new ArrayBuffer(8)),
         writeDocumentPdf: (_vault, _target, _folder, name): Promise<string> => {
             pdfsWritten.push(name)
             return Promise.resolve(`${name}.pdf`)
@@ -150,6 +152,23 @@ describe('processNotebook', () => {
         expect(done.totalPages).toBe(3)
         expect(done.failedPages).toBe(1)
         expect(harness.written).toEqual([0, 2])
+    })
+
+    test('reports an expected PDF that was not written, since the sync still counts as done', async () => {
+        const harness = createHarness({
+            pages: [contentPage(0)],
+            pdfBuildFails: true,
+            settings: { savePdf: true, saveImages: false }
+        })
+
+        const ok = await harness.service.processNotebook(summary(), (p) => harness.progress.push(p))
+
+        expect(ok).toBe(true)
+        expect(harness.progress.at(-1)).toMatchObject({
+            status: 'done',
+            failedPages: 0,
+            warnings: ['failed to build the PDF']
+        })
     })
 
     test('only successfully rendered pages count toward sync state', async () => {

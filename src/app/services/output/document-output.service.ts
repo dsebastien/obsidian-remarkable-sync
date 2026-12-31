@@ -83,8 +83,10 @@ export interface RenderAndWriteResult {
     /** A markdown note listing the text highlights was written */
     highlightsNoteWritten: boolean
     /**
-     * An expected PDF that was not written, and why: the text of the notice
-     * without the name of the document, for a caller that cannot see notices.
+     * What is missing from the output, and why, for a caller that sees neither
+     * notices nor the log: an expected PDF that was not written (the text of
+     * the notice without the name of the document), or ink that the annotated
+     * copy does not have.
      */
     warnings: readonly string[]
 }
@@ -250,6 +252,9 @@ export async function renderAndWritePages(
                 )
                 annotatedWritten = true
                 if (annotated.skippedPages > 0) {
+                    warnings.push(
+                        `${annotated.skippedPages} of ${pages.length} pages with ink match no page of the source PDF, so the annotated copy does not have them`
+                    )
                     log(
                         `${notebookName}: ${annotated.skippedPages} layer(s) had no source page and were left out of the annotated copy`,
                         'warn'

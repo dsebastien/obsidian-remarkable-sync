@@ -47,6 +47,8 @@ function createHarness(config: {
     failingPages?: number[]
     downloadFails?: string
     pdfBuildFails?: boolean
+    /** What the parser says beside the pages */
+    parsed?: Partial<Notebook>
     /** The vault refuses the page images */
     imageWriteFails?: string
     stateWriteFails?: string
@@ -90,7 +92,8 @@ function createHarness(config: {
         parent: '',
         lastModified: '1700000000000',
         pageCount: config.pages.length,
-        pages: config.pages
+        pages: config.pages,
+        ...config.parsed
     }
 
     const deps: PipelineDeps = {
@@ -190,6 +193,20 @@ describe('processNotebook', () => {
 
         expect(ok).toBe(false)
         expect(harness.progress.at(-1)).toMatchObject({ status: 'error', error: reason })
+    })
+
+    test.each([
+        [{ unreadablePages: 1 }, ['1 page could not be read, so it is missing']],
+        [{ unreadablePages: 3 }, ['3 pages could not be read, so they are missing']],
+        [{ missingSource: 'pdf' }, ['the reMarkable cloud did not have the original PDF']]
+    ] as const)('reports what the parser lost: %p', async (parsed, warnings) => {
+        for (const pages of [[contentPage(0)], []]) {
+            const harness = createHarness({ pages, parsed })
+
+            await harness.service.processNotebook(summary(), (p) => harness.progress.push(p))
+
+            expect(harness.progress.at(-1)).toMatchObject({ status: 'done', warnings })
+        }
     })
 
     test('only successfully rendered pages count toward sync state', async () => {

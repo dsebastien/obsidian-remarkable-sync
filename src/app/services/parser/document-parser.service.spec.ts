@@ -181,6 +181,35 @@ describe('document-parser', () => {
         expect(result!.pages[0]!.pageId).toBe('page-bbb-222')
         expect(result!.pages[0]!.sourcePageIndex).toBe(1)
     })
+
+    test('counts the pages whose file cannot be read', () => {
+        const older = createRmHeader()
+        new Uint8Array(older).set(new TextEncoder().encode('reMarkable .lines file, version=5'))
+        const files = new Map<string, ArrayBuffer>()
+        files.set('docid.metadata', toBuffer(METADATA))
+        files.set('docid.content', toBuffer(CONTENT_WITH_PAGES))
+        files.set('docid/page-aaa-111.rm', createRmHeader())
+        files.set('docid/page-bbb-222.rm', older)
+
+        const result = parseDocument(files, 'test-doc-id')
+
+        expect(result!.pages.map((page) => page.pageId)).toEqual(['page-aaa-111'])
+        expect(result!.unreadablePages).toBe(1)
+    })
+
+    test.each(['pdf', 'epub'])('says that a %s document came without its original', (fileType) => {
+        const content = JSON.stringify({ ...JSON.parse(CONTENT_WITH_PAGES), fileType })
+        const files = new Map<string, ArrayBuffer>()
+        files.set('docid.metadata', toBuffer(METADATA))
+        files.set('docid.content', toBuffer(content))
+
+        expect(parseDocument(files, 'test-doc-id')!.missingSource as string).toBe(fileType)
+
+        files.set(`docid.${fileType}`, toBuffer('original'))
+        const complete = parseDocument(files, 'test-doc-id')!
+        expect(complete.missingSource).toBeUndefined()
+        expect(complete.unreadablePages).toBeUndefined()
+    })
 })
 
 describe('extractPageOrder', () => {

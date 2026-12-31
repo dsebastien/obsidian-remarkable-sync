@@ -56,14 +56,14 @@ Desktop only. Turn the command line on in **Settings → General → Command lin
 
 The command waits until the sync has ended, which can take minutes for a large notebook, and then prints one line:
 
-| Answer                                                                 | Meaning                                                                                                                                           |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Synced "Folder/My journal": 12 pages`                                 | Done. Only pages with content count, so an imported PDF without annotations gives `0 pages`                                                       |
-| `Synced "Folder/My journal": 10 of 12 pages; 2 pages failed to render` | Done, but two pages could not be rendered                                                                                                         |
-| `Synced "Folder/My book": 12 pages. Warning: …`                        | Done, but a PDF that you can expect is missing. The text gives the reason, for example a source PDF of more than 80 MB, which cannot be annotated |
-| `Error: 2 notebooks match "Work"; …`                                   | Nothing was synced. Repeat the command with one of the full paths in the answer                                                                   |
-| `Error: No notebook is called "My jurnal"; …`                          | Nothing was synced. The answer names notebooks that look alike, if there are any                                                                  |
-| `Error: …`                                                             | Any other reason: not connected, the notebook list could not be read completely, the download failed, … The text gives the reason                 |
+| Answer                                                                 | Meaning                                                                                                                                                                                       |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Synced "Folder/My journal": 12 pages`                                 | Done. Only pages with content count, so an imported PDF without annotations gives `0 pages`                                                                                                   |
+| `Synced "Folder/My journal": 10 of 12 pages; 2 pages failed to render` | Done, but two pages could not be rendered                                                                                                                                                     |
+| `Synced "Folder/My book": 12 pages. Warning: …`                        | Done, but something that you can expect is missing: a PDF, or pages that could not be read. The text gives the reason, for example a source PDF of more than 80 MB, which cannot be annotated |
+| `Error: 2 notebooks match "Work"; …`                                   | Nothing was synced. Repeat the command with one of the full paths in the answer                                                                                                               |
+| `Error: No notebook is called "My jurnal"; …`                          | Nothing was synced. The answer names notebooks that look alike, if there are any                                                                                                              |
+| `Error: …`                                                             | Any other reason: not connected, the notebook list could not be read completely, the download failed, … The text gives the reason                                                             |
 
 Good to know:
 

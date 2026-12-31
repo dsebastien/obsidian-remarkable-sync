@@ -209,8 +209,12 @@ export interface Notebook {
     readonly lastModified: string
     readonly pageCount: number
     readonly pages: readonly Page[]
+    /** Pages whose file could not be read, so they are not in `pages` */
+    readonly unreadablePages?: number
     /** Present only for documents backed by an imported file */
     readonly sourceDocument?: SourceDocument
+    /** The document says that it was imported from such a file, but holds none */
+    readonly missingSource?: SourceDocument['kind']
     /**
      * The screen this was written on, which sets the scale from `.rm` units to
      * PDF points. Absent when the document does not record it.

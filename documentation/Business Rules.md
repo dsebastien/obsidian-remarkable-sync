@@ -71,6 +71,16 @@ When a new business rule is mentioned:
 - Automatic background sync is opt-in (default off); the interval is clamped to 5–240 minutes (default 30); runs are skipped while disconnected or when a previous run is still in progress; timers are registered via `registerInterval` so they are cleaned up on unload
 - Automatic sync backs off per notebook: after its k-th consecutive failure a notebook is skipped for 2^(k-1) runs, capped at `MAX_AUTO_SYNC_BACKOFF_RUNS` (16). A success or a new cloud `lastModified` resets it. The second consecutive failure shows one notice per notebook per session, with the reason. In memory only; manual syncs (row, Sync all, Sync selected) ignore it
 
+## Command line
+
+- `remarkable-synchronizer:sync-notebook` syncs ONE notebook, the one whose visible name or full path (folders plus name) is exactly `name`. Same case, same spaces; only the encoding of accents (NFC/NFD) is evened out. Never a guess: nobody watches a script pick the wrong notebook
+- Several matches sync nothing: the error lists the full path of each, and every listed path MUST work as input. So a notebook at the root is listed and accepted as `/Work`, since `Work` also names `Folder/Work`; a value with a leading slash is read as a path from the root first, and as a name only when no path matches. Two notebooks with the same full path cannot be told apart, and the error says so
+- No match syncs nothing; near names (at most 5) are a suggestion in the error, never a target
+- A flag without a value arrives as the string `true`, so `name=true` counts as missing; a notebook called "true" is reached by its full path
+- The command and the CLI share the connection check, the listing and the sync (`single-notebook-sync.ts`): no second path. A listing with an error, partial ones included, stops both
+- The handler answers when the sync has ended, always with ONE line: `Synced …` (with failed pages counted) or `Error: …`. It never throws, and the answer never carries a credential: an unexpected exception is logged, not repeated
+- Desktop app only. A CLI registration that throws or is missing must never stop the plugin from loading
+
 ## Local Import
 
 - .rmdoc files can be imported without a cloud connection

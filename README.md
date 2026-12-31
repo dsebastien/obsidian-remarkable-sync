@@ -14,6 +14,7 @@ An Obsidian plugin that connects to the reMarkable cloud to list, download, and 
 - **Text highlights** — highlights made on the device become real PDF highlight annotations, with an optional markdown note quoting them
 - **Typed text** — keyboard-typed text becomes a searchable markdown note; `[[wikilinks]]` typed on the device become real links
 - **Local .rmdoc import** — import .rmdoc files directly without cloud connection
+- **Command line** — sync one notebook by name from a script or an AI agent, through Obsidian's own command line (desktop)
 - **Automatic sync** — optional background sync of all notebooks that need updating, on a configurable interval (off by default)
 - **What's new after updates.** After a plugin update, a one-time dialog shows the release notes you just received (including skipped versions) with ways to support development. Never shown on fresh installs or regular restarts.
 
@@ -66,7 +67,17 @@ If the plugin isn't listed in the community catalog yet (or you want a specific 
 | Open reMarkable panel            | Opens the sidebar panel listing notebooks |
 | Connect to reMarkable cloud      | Opens the authentication modal            |
 | Disconnect from reMarkable cloud | Clears stored tokens                      |
+| List notebooks                   | Lists the notebooks of the cloud          |
+| Sync a notebook                  | Syncs one notebook chosen from a prompt   |
 | Import .rmdoc file               | Import a local .rmdoc file as images      |
+
+On desktop, a script or an AI agent can sync one notebook by name through [Obsidian's command line](https://obsidian.md/help/cli):
+
+```bash
+obsidian remarkable-synchronizer:sync-notebook name="Folder/My journal"
+```
+
+See [Usage](docs/usage.md#syncing-from-the-command-line) for the answers it gives.
 
 ## Settings
 

@@ -7,7 +7,7 @@ Remarkable Synchronizer is an Obsidian desktop plugin that connects to the reMar
 ## Layers
 
 ```
-Commands & UI (commands/, ui/)
+Commands, command line & UI (commands/, cli/, ui/)
     ↓
 Plugin Core (plugin.ts)
     ↓
@@ -50,6 +50,7 @@ Domain Types (domain/)
 | `pipeline/notebook-pipeline.service` | Per-notebook orchestrator: download → parse → render → save             |
 | `sync/sync-store.service`            | Sync state persistence via plugin data; prunes orphaned entries         |
 | `sync/auto-sync.service`             | Opt-in background sync timer (guards: disconnected, overlapping runs)   |
+| `sync/single-notebook-sync`          | List, then sync one named notebook: shared by the command and the CLI   |
 | `import/rmdoc-import.service`        | Import local .rmdoc files: extract ZIP → parse → render → save          |
 
 ### UI
@@ -72,12 +73,22 @@ Domain Types (domain/)
 | `sync-notebook`                | Fuzzy-search picker to sync a specific notebook |
 | `remarkable-import-rmdoc`      | Import a local .rmdoc file via file browser     |
 
+### Obsidian command line (`src/app/cli/`)
+
+`registerCliCommands` runs in `onload`, desktop app only (`Platform.isDesktopApp`), inside a `try`: `registerCliHandler` throws on a command that is registered already, and has no counterpart to remove it.
+
+| CLI command                             | Flags             | Action                                                              |
+| --------------------------------------- | ----------------- | ------------------------------------------------------------------- |
+| `remarkable-synchronizer:sync-notebook` | `name` (required) | Sync one notebook by exact name or full path; answers with one line |
+
+`cli/sync-notebook.ts` turns the name into a notebook (`domain/notebook-lookup.ts`, pure) and the outcome into text. The listing and the sync are those of the `sync-notebook` command (`services/sync/single-notebook-sync.ts`).
+
 ## Data Flow
 
 ### Cloud Sync
 
 ```
-Panel click → Pipeline → Sync protocol (root hash → signed URL → blobs) → Parse file map → Parse .rm files → Render pages → Save images to vault → Update sync state
+Panel click, command, CLI or timer → Pipeline → Sync protocol (root hash → signed URL → blobs) → Parse file map → Parse .rm files → Render pages → Save images to vault → Update sync state
 ```
 
 ### Local Import

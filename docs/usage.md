@@ -42,6 +42,36 @@ Your device token is stored in Obsidian's secret storage on each device (not in 
 | Sync a notebook                  | Syncs a single notebook chosen from a prompt |
 | Import .rmdoc file               | Import a local .rmdoc file as images         |
 
+## Syncing from the command line
+
+A script or an AI agent can sync one notebook through [Obsidian's own command line](https://obsidian.md/help/cli), without the prompt:
+
+```bash
+obsidian remarkable-synchronizer:sync-notebook name="Folder/My journal"
+```
+
+Desktop only. Turn the command line on in **Settings → General → Command line interface**, and connect the plugin to the reMarkable cloud first. The sync itself is the one of the **Sync a notebook** command: same files, same settings, same notice in Obsidian at the end.
+
+`name` is required. It is the exact name of the notebook, or its full path: the folders and the name, separated by `/`. Capitals and spaces count. Put it between quotes: without them, everything after the first space is lost.
+
+The command waits until the sync has ended, which can take minutes for a large notebook, and then prints one line:
+
+| Answer                                                                 | Meaning                                                                                                                           |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `Synced "Folder/My journal": 12 pages`                                 | Done. Only pages with content count, so an imported PDF without annotations gives `0 pages`                                       |
+| `Synced "Folder/My journal": 10 of 12 pages; 2 pages failed to render` | Done, but two pages could not be rendered                                                                                         |
+| `Error: 2 notebooks match "Work"; …`                                   | Nothing was synced. Repeat the command with one of the full paths in the answer                                                   |
+| `Error: No notebook is called "My jurnal"; …`                          | Nothing was synced. The answer names notebooks that look alike, if there are any                                                  |
+| `Error: …`                                                             | Any other reason: not connected, the notebook list could not be read completely, the download failed, … The text gives the reason |
+
+Good to know:
+
+- **A path that starts with `/` counts from the top.** With a `Work` at the top level and another one in `Folder`, `name="Work"` matches both. `name="/Work"` is the one at the top level, `name="Folder/Work"` the other one.
+- **Git Bash on Windows** changes a value that starts with `/` into a Windows path. Put `MSYS_NO_PATHCONV=1` before the command there.
+- **Two notebooks with the same name in the same folder** cannot be told apart by name. The answer says so and nothing is synced. Rename one of them on the reMarkable, or sync it from the panel.
+- **A notebook that is called `true`** needs its full path (`name="/true"`), because Obsidian passes `true` for a flag without a value.
+- **Sync a notebook once at a time.** Two syncs of the same notebook, also one from the panel or an automatic one, can get in each other's way while they create its files. One of them then reports an error: run it again.
+
 ## Using the Panel
 
 The panel shows all your reMarkable notebooks grouped by folder. A connection status indicator at the top shows whether you are connected to the cloud.

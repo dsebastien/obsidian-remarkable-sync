@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { file } from 'bun'
 import * as obsidian from 'obsidian'
 import type { Vault } from 'obsidian'
 import { renderAndWritePages, resolvePdfImageFormat } from './document-output.service'
@@ -593,6 +594,91 @@ describe('what was written', () => {
         )
         expect(wroteFiles).toBe(true)
         expect(warnings).toEqual([])
+    })
+})
+
+/** Not a mistake of the sync, but a caller that sees only the answer cannot know it. */
+describe('pages that no enabled output shows', () => {
+    const off = { saveImages: false, savePdf: false }
+    const epub: SourceDocument = { kind: 'epub', data: new ArrayBuffer(8) }
+
+    test('a notebook with images and PDF off names both settings, without a notice', async () => {
+        const three = await run(createHarness(), off, [page(0), page(1), page(2)])
+        const one = await run(createHarness(), off, [page(0)])
+
+        const because = 'is in no file, because "Save images" and "Save as PDF" are off'
+        expect(three.warnings).toEqual([`what was written on 3 pages ${because}`])
+        expect(one.warnings).toEqual([`what was written on 1 page ${because}`])
+        expect(notices).toEqual([])
+    })
+
+    test('an EPUB names only the setting that helps', async () => {
+        for (const savePdf of [true, false]) {
+            const { warnings } = await runSourceBacked(
+                createHarness(),
+                { saveImages: false, savePdf },
+                [sourcePage(0)],
+                epub
+            )
+            expect(warnings).toEqual([
+                'what was written on 1 page is in no file, because "Save images" is off'
+            ])
+        }
+        expect(notices).toEqual([])
+    })
+
+    test('the names are those of the settings tab', async () => {
+        const { warnings } = await run(createHarness(), off)
+        const tab = await file(`${import.meta.dir}/../../settings/settings-tab.ts`).text()
+        const names = [...warnings.join().matchAll(/"([^"]+)"/g)].map((match) => match[1])
+        expect(names).toHaveLength(2)
+        for (const name of names) {
+            expect(tab).toContain(`name: '${name}'`)
+        }
+    })
+
+    test('a page in a note is in a file', async () => {
+        const notes = { ...off, saveTypedTextNote: true, saveHighlightsNote: true }
+        const all = await run(createHarness(), notes, [typedPage(0), highlightedPage(1)])
+        expect(all.warnings).toEqual([])
+
+        const some = await run(createHarness(), notes, [typedPage(0), page(1), highlightedPage(2)])
+        expect(some.warnings).toHaveLength(1)
+        expect(some.warnings[0]).toStartWith('what was written on 1 page is in no file')
+
+        const noNotes = await run(createHarness(), off, [typedPage(0), highlightedPage(1)])
+        expect(noNotes.warnings[0]).toStartWith('what was written on 2 pages is in no file')
+    })
+
+    test('a page that failed to render is counted once, as failed', async () => {
+        const some = await run(createHarness({ failingPages: [0] }), off)
+        expect(some.failedPages).toBe(1)
+        expect(some.warnings[0]).toStartWith('what was written on 1 page is in no file')
+
+        const none = await run(createHarness({ failingPages: [0, 1] }), off)
+        expect(none.warnings).toEqual([])
+    })
+
+    test('nothing to say with one output on, for a PDF, or without a page', async () => {
+        const results = [
+            await run(createHarness(), { saveImages: true, savePdf: false }),
+            await run(createHarness(), { saveImages: false, savePdf: true }),
+            await runSourceBacked(createHarness(), off, [sourcePage(0, 0)]),
+            await runSourceBacked(createHarness(), { saveImages: true }, [sourcePage(0)], epub),
+            await runSourceBacked(createHarness(), off, [], epub),
+            await runSourceBacked(createHarness(), off, [])
+        ]
+        expect(results.flatMap(({ warnings }) => warnings)).toEqual([])
+    })
+
+    test('a PDF without its annotated copy has its own words already', async () => {
+        const { warnings } = await runSourceBacked(
+            createHarness({ annotateFails: 'too-large' }),
+            off,
+            [sourcePage(0, 0)]
+        )
+        expect(warnings).toHaveLength(1)
+        expect(warnings[0]).toStartWith('the source PDF is too large to annotate')
     })
 })
 

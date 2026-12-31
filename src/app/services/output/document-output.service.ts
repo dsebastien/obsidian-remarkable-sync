@@ -88,7 +88,8 @@ export interface RenderAndWriteResult {
      * What is missing from the output, and why, for a caller that sees neither
      * notices nor the log: an expected PDF that was not written (the text of
      * the notice without the name of the document), ink that the annotated copy
-     * does not have, or a document of which no page could be rendered.
+     * does not have, a document of which no page could be rendered, or pages
+     * that no enabled output shows.
      */
     warnings: readonly string[]
 }
@@ -154,6 +155,7 @@ export async function renderAndWritePages(
     const totalPages = pages.length
     let failedPages = 0
     let imagesWritten = false
+    const unshownPages: Page[] = []
     const pdfPages: PdfPageImage[] = []
 
     for (let i = 0; i < pages.length; i++) {
@@ -210,6 +212,11 @@ export async function renderAndWritePages(
 
         if (assemblePdf && pdfData) {
             pdfPages.push({ data: pdfData, format: pdfFormat })
+        }
+
+        // An imported PDF has its annotated copy, or a warning of its own.
+        if (!wantImages && !assemblePdf && 'pdf' !== sourceDocument?.kind) {
+            unshownPages.push(page)
         }
     }
 
@@ -339,6 +346,23 @@ export async function renderAndWritePages(
             buildTypedTextNote({ documentName: notebookName, pages })
         )
         typedTextNoteWritten = true
+    }
+
+    // The settings allow this, so it is no failure. But a page count alone
+    // reads as if these pages were saved.
+    const inNoFile = unshownPages.filter(
+        (page) =>
+            !(typedTextNoteWritten && hasTypedText([page])) &&
+            !(highlightsNoteWritten && hasHighlights([page]))
+    ).length
+    if (inNoFile > 0) {
+        // Page images are never assembled into a PDF for an imported document.
+        const reason = sourceDocument
+            ? '"Save images" is off'
+            : '"Save images" and "Save as PDF" are off'
+        warnings.push(
+            `what was written on ${inNoFile} ${1 === inNoFile ? 'page' : 'pages'} is in no file, because ${reason}`
+        )
     }
 
     const otherFiles = [

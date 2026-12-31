@@ -47,6 +47,9 @@ function createHarness(config: {
     failingPages?: number[]
     downloadFails?: string
     pdfBuildFails?: boolean
+    /** The vault refuses the page images */
+    imageWriteFails?: string
+    stateWriteFails?: string
     settings?: Partial<typeof DEFAULT_SETTINGS>
 }): Harness {
     const progress: PipelineProgress[] = []
@@ -72,6 +75,9 @@ function createHarness(config: {
                 _lastModifiedCloud: number,
                 syncedPageCount: number
             ): Promise<void> => {
+                if (config.stateWriteFails) {
+                    return Promise.reject(new Error(config.stateWriteFails))
+                }
                 updateStateCalls.push({ remarkableId, syncedPageCount })
                 return Promise.resolve()
             }
@@ -94,6 +100,9 @@ function createHarness(config: {
                 config.failingPages?.includes(page.pageIndex) ? null : new ArrayBuffer(4)
             ),
         writePageImage: (_vault, _target, _folder, _name, pageIndex): Promise<string> => {
+            if (config.imageWriteFails) {
+                return Promise.reject(new Error(config.imageWriteFails))
+            }
             written.push(pageIndex)
             return Promise.resolve(`path-${pageIndex}`)
         },
@@ -169,6 +178,18 @@ describe('processNotebook', () => {
             failedPages: 0,
             warnings: ['failed to build the PDF']
         })
+    })
+
+    test.each([
+        ['a page image', { imageWriteFails: 'EACCES' }, 'EACCES'],
+        ['the sync state', { stateWriteFails: 'EBUSY' }, 'EBUSY']
+    ])('a write that fails is a failed sync: %s', async (_what, failure, reason) => {
+        const harness = createHarness({ pages: [contentPage(0)], ...failure })
+
+        const ok = await harness.service.processNotebook(summary(), (p) => harness.progress.push(p))
+
+        expect(ok).toBe(false)
+        expect(harness.progress.at(-1)).toMatchObject({ status: 'error', error: reason })
     })
 
     test('only successfully rendered pages count toward sync state', async () => {

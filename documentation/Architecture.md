@@ -81,7 +81,7 @@ Domain Types (domain/)
 | --------------------------------------- | ----------------- | ------------------------------------------------------------------- |
 | `remarkable-synchronizer:sync-notebook` | `name` (required) | Sync one notebook by exact name or full path; answers with one line |
 
-`cli/sync-notebook.ts` turns the name into a notebook (`domain/notebook-lookup.ts`, pure) and the outcome into text. The listing and the sync are those of the `sync-notebook` command (`services/sync/single-notebook-sync.ts`).
+`cli/sync-notebook.ts` turns the name into a notebook (`domain/notebook-lookup.ts`, pure) and the outcome into text. The listing and the sync are those of the `sync-notebook` command (`services/sync/single-notebook-sync.ts`). What the output step tells only by a notice (an expected PDF that was not written) also travels as `warnings` in its result and in the `done` progress; only the CLI reads them.
 
 ## Data Flow
 

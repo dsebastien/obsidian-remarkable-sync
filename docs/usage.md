@@ -56,21 +56,23 @@ Desktop only. Turn the command line on in **Settings → General → Command lin
 
 The command waits until the sync has ended, which can take minutes for a large notebook, and then prints one line:
 
-| Answer                                                                 | Meaning                                                                                                                           |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `Synced "Folder/My journal": 12 pages`                                 | Done. Only pages with content count, so an imported PDF without annotations gives `0 pages`                                       |
-| `Synced "Folder/My journal": 10 of 12 pages; 2 pages failed to render` | Done, but two pages could not be rendered                                                                                         |
-| `Error: 2 notebooks match "Work"; …`                                   | Nothing was synced. Repeat the command with one of the full paths in the answer                                                   |
-| `Error: No notebook is called "My jurnal"; …`                          | Nothing was synced. The answer names notebooks that look alike, if there are any                                                  |
-| `Error: …`                                                             | Any other reason: not connected, the notebook list could not be read completely, the download failed, … The text gives the reason |
+| Answer                                                                 | Meaning                                                                                                                                           |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Synced "Folder/My journal": 12 pages`                                 | Done. Only pages with content count, so an imported PDF without annotations gives `0 pages`                                                       |
+| `Synced "Folder/My journal": 10 of 12 pages; 2 pages failed to render` | Done, but two pages could not be rendered                                                                                                         |
+| `Synced "Folder/My book": 12 pages. Warning: …`                        | Done, but a PDF that you can expect is missing. The text gives the reason, for example a source PDF of more than 80 MB, which cannot be annotated |
+| `Error: 2 notebooks match "Work"; …`                                   | Nothing was synced. Repeat the command with one of the full paths in the answer                                                                   |
+| `Error: No notebook is called "My jurnal"; …`                          | Nothing was synced. The answer names notebooks that look alike, if there are any                                                                  |
+| `Error: …`                                                             | Any other reason: not connected, the notebook list could not be read completely, the download failed, … The text gives the reason                 |
 
 Good to know:
 
+- **Several vaults:** put `vault="My vault"` first, as in `obsidian vault="My vault" remarkable-synchronizer:sync-notebook name="Work"`. Without it, Obsidian takes the vault of the current folder of the terminal, or else the vault that is active at that moment.
 - **A path that starts with `/` counts from the top.** With a `Work` at the top level and another one in `Folder`, `name="Work"` matches both. `name="/Work"` is the one at the top level, `name="Folder/Work"` the other one.
 - **Git Bash on Windows** changes a value that starts with `/` into a Windows path. Put `MSYS_NO_PATHCONV=1` before the command there.
 - **Two notebooks with the same name in the same folder** cannot be told apart by name. The answer says so and nothing is synced. Rename one of them on the reMarkable, or sync it from the panel.
 - **A notebook that is called `true`** needs its full path (`name="/true"`), because Obsidian passes `true` for a flag without a value.
-- **Sync a notebook once at a time.** Two syncs of the same notebook, also one from the panel or an automatic one, can get in each other's way while they create its files. One of them then reports an error: run it again.
+- **Run the commands one after the other**, also for different notebooks. Each one reads the whole notebook list, so many at the same moment send many requests to the reMarkable cloud, which can then refuse them. Two syncs of the same notebook, also one from the panel or an automatic one, can get in each other's way while they create its files. One of them then reports an error: run it again.
 
 ## Using the Panel
 

@@ -66,6 +66,8 @@ The command waits until the sync has ended, which can take minutes for a large n
 | `Error: Could not sync "Folder/My journal": none of its 12 pages could be rendered` | Nothing was written. When another file was written, for example the original of an imported PDF, the answer starts with `Synced` and has a `Warning:` that names it                                                                                                         |
 | `Error: …`                                                                          | Any other reason: not connected, the notebook list could not be read completely, the download failed, … The text gives the reason; `[address]` stands for a web address in it                                                                                               |
 
+In a script, read the text of the answer and not the exit code, which the plugin does not set. The text starts with `Synced` or with `Error:`. In an answer that starts with `Synced`, `Warning:` and `failed to render` mean that something is missing.
+
 Good to know:
 
 - **Several vaults:** put `vault="My vault"` first, as in `obsidian vault="My vault" remarkable-synchronizer:sync-notebook name="Work"`. Without it, Obsidian takes the vault of the current folder of the terminal, or else the vault that is active at that moment.

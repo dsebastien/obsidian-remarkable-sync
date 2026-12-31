@@ -21,12 +21,14 @@ export function listedNotebook(
 
 /**
  * A sync that renders `totalPages` pages, `failedPages` of which are lost, and
- * that has something to say about its files (`warnings`).
+ * that has something to say about its files (`warnings`). It writes a file when
+ * a page is left; `wroteFiles` says otherwise.
  */
 export function syncsPages(
     totalPages: number,
     failedPages = 0,
-    warnings?: readonly string[]
+    warnings?: readonly string[],
+    wroteFiles = failedPages < totalPages
 ): (onProgress: ProgressCallback) => Promise<boolean> {
     return (onProgress) => {
         onProgress({ status: 'downloading', currentPage: 0, totalPages: 0 })
@@ -35,6 +37,7 @@ export function syncsPages(
             currentPage: totalPages,
             totalPages,
             failedPages,
+            wroteFiles,
             ...(warnings ? { warnings } : {})
         })
         return Promise.resolve(true)

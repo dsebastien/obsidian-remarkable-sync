@@ -24,7 +24,9 @@ export type SingleNotebookSyncResult = SyncedPages | { readonly error: string }
 interface SyncedPages {
     readonly totalPages: number
     readonly failedPages: number
-    /** Expected files that were not written, and why. */
+    /** At least one file of the notebook is in the vault. */
+    readonly wroteFiles: boolean
+    /** What is missing from the output, and why. */
     readonly warnings: readonly string[]
 }
 
@@ -61,7 +63,7 @@ export async function syncSingleNotebook(
     host: SingleNotebookSyncHost,
     notebook: NotebookSummary
 ): Promise<SingleNotebookSyncResult> {
-    let pages: SyncedPages = { totalPages: 0, failedPages: 0, warnings: [] }
+    let pages: SyncedPages = { totalPages: 0, failedPages: 0, wroteFiles: false, warnings: [] }
     let error = 'Sync failed'
 
     // The boolean decides, not the last progress: the pipeline reports "done"
@@ -71,6 +73,7 @@ export async function syncSingleNotebook(
             pages = {
                 totalPages: progress.totalPages,
                 failedPages: progress.failedPages ?? 0,
+                wroteFiles: progress.wroteFiles ?? false,
                 warnings: progress.warnings ?? []
             }
             log(`Synced ${notebook.visibleName}`, 'info')

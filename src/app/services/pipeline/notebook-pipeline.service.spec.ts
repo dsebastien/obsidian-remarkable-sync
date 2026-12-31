@@ -209,6 +209,34 @@ describe('processNotebook', () => {
         }
     })
 
+    test.each([
+        ['no page rendered', [0], {}, false],
+        ['one page rendered', [], {}, true],
+        [
+            'no page rendered, but the original was written',
+            [0],
+            { sourceDocument: { kind: 'epub', data: new ArrayBuffer(8) } },
+            true
+        ]
+    ] as const)(
+        'reports whether a file was written, and stays done: %s',
+        async (_what, failingPages, parsed, wroteFiles) => {
+            const harness = createHarness({
+                pages: [contentPage(0)],
+                failingPages: [...failingPages],
+                parsed
+            })
+
+            const ok = await harness.service.processNotebook(summary(), (p) =>
+                harness.progress.push(p)
+            )
+
+            expect(ok).toBe(true)
+            expect(harness.progress.at(-1)).toMatchObject({ status: 'done', wroteFiles })
+            expect(harness.updateStateCalls).toHaveLength(1)
+        }
+    )
+
     test('only successfully rendered pages count toward sync state', async () => {
         const harness = createHarness({
             pages: [contentPage(0), contentPage(1), contentPage(2)],

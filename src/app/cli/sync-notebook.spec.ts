@@ -177,8 +177,38 @@ describe('the outcome', () => {
     test('pages that failed to render are counted', async () => {
         const { answer } = await ask('/Work', library, syncsPages(12, 2))
         expect(answer).toBe('Synced "/Work": 10 of 12 pages; 2 pages failed to render')
-        const one = await ask('/Work', library, syncsPages(1, 1))
-        expect(one.answer).toBe('Synced "/Work": 0 of 1 page; 1 page failed to render')
+        const one = await ask('/Work', library, syncsPages(2, 1))
+        expect(one.answer).toBe('Synced "/Work": 1 of 2 pages; 1 page failed to render')
+    })
+
+    test.each([
+        [3, 'none of its 3 pages could be rendered'],
+        [1, 'its only page with content could not be rendered']
+    ])('no page rendered and no file written is an error: %p', async (count, reason) => {
+        const { answer } = await ask('/Work', library, syncsPages(count, count))
+        expect(answer).toBe(`Error: Could not sync "/Work": ${reason}`)
+    })
+
+    test('no page rendered, but another file was written: synced, with a warning', async () => {
+        const { answer } = await ask(
+            '/Work',
+            library,
+            syncsPages(3, 3, ['only the original'], true)
+        )
+        expect(answer).toBe(
+            'Synced "/Work": 0 of 3 pages; 3 pages failed to render. Warning: only the original'
+        )
+    })
+
+    test('an error keeps what else is missing', async () => {
+        const { answer } = await ask(
+            '/Work',
+            library,
+            syncsPages(2, 2, ['1 page could not be read'])
+        )
+        expect(answer).toBe(
+            'Error: Could not sync "/Work": none of its 2 pages could be rendered. Warning: 1 page could not be read'
+        )
     })
 
     test('an expected PDF that was not written is in the answer', async () => {

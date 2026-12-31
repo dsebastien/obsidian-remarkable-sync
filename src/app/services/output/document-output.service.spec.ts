@@ -5,6 +5,7 @@ import { renderAndWritePages, resolvePdfImageFormat } from './document-output.se
 import type { DocumentOutputDeps } from './document-output.service'
 import type { PdfPageImage } from './pdf-writer.service'
 import type { Page, SourceDocument } from '../../domain/notebook'
+import { END_MARKER } from '../../domain/text'
 import { DEFAULT_SETTINGS } from '../../types/plugin-settings.intf'
 import type { PluginSettings } from '../../types/plugin-settings.intf'
 import { buildDocumentPath } from './markdown-writer.service'
@@ -521,6 +522,77 @@ describe('an expected PDF that was not written', () => {
 
         expect([notebook.warnings, source.warnings, untouched.warnings]).toEqual([[], [], []])
         expect(notices).toEqual([])
+    })
+})
+
+const typedPage = (pageIndex: number): Page => ({
+    ...page(pageIndex),
+    text: {
+        items: [
+            {
+                itemId: { author: 1, counter: 16 },
+                leftId: END_MARKER,
+                rightId: END_MARKER,
+                deletedLength: 0,
+                text: 'Typed'
+            }
+        ],
+        styles: [],
+        x: 0,
+        y: 0,
+        width: 100
+    }
+})
+
+/** The number of failed pages alone does not say whether the vault holds anything. */
+describe('what was written', () => {
+    test.each([
+        ['a page image', { saveImages: true }],
+        ['a PDF', { saveImages: false, savePdf: true }],
+        ['a typed text note', { saveImages: false, savePdf: false, saveTypedTextNote: true }]
+    ])('a notebook: %s', async (_what, settings) => {
+        const { wroteFiles } = await run(createHarness(), settings, [typedPage(0)])
+        expect(wroteFiles).toBe(true)
+    })
+
+    test('nothing: no page rendered, or no output enabled', async () => {
+        const failed = await run(createHarness({ failingPages: [0, 1] }), { savePdf: true })
+        const off = await run(createHarness(), { saveImages: false, savePdf: false })
+        expect([failed.wroteFiles, off.wroteFiles]).toEqual([false, false])
+        expect(failed.warnings).toEqual([])
+    })
+
+    test('no page rendered: names the files that were written, without a notice', async () => {
+        const failing = { failingPages: [0] }
+        const epub: SourceDocument = { kind: 'epub', data: new ArrayBuffer(8) }
+        const results = [
+            await runSourceBacked(createHarness(failing), {}, [sourcePage(0, 0)]),
+            await runSourceBacked(createHarness(failing), {}, [sourcePage(0)], epub),
+            await runSourceBacked(createHarness(failing), { saveHighlightsNote: true }, [
+                highlightedPage(0)
+            ]),
+            await run(createHarness(failing), { saveTypedTextNote: true }, [typedPage(0)])
+        ]
+
+        const reason = 'no page could be rendered, so only this was written:'
+        expect(results.map(({ wroteFiles }) => wroteFiles)).toEqual([true, true, true, true])
+        expect(results.map(({ warnings }) => warnings)).toEqual([
+            [`${reason} the original, the annotated copy`],
+            [`${reason} the original`],
+            [`${reason} the original, the annotated copy, the highlights note`],
+            [`${reason} the typed text note`]
+        ])
+        expect(notices).toEqual([])
+    })
+
+    test('some pages rendered: the count of failed pages says it all', async () => {
+        const { warnings, wroteFiles } = await runSourceBacked(
+            createHarness({ failingPages: [0] }),
+            {},
+            [sourcePage(0, 0), sourcePage(1, 1)]
+        )
+        expect(wroteFiles).toBe(true)
+        expect(warnings).toEqual([])
     })
 })
 

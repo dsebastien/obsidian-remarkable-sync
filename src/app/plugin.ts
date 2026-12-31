@@ -6,6 +6,7 @@ import { mergeLoadedSettings } from './settings/load-settings'
 import { log } from '../utils/log'
 import { produce } from 'immer'
 import type { WritableDraft } from 'immer'
+import { registerCliCommands } from './cli'
 import { registerCommands } from './commands'
 import { REMARKABLE_PANEL_VIEW_TYPE, RemarkablePanelView } from './ui/remarkable-panel-view'
 import type { RemarkableAuthService } from './services/auth/remarkable-auth.service'
@@ -92,6 +93,7 @@ export class RemarkableSyncPlugin extends Plugin {
 
         // Register commands
         registerCommands(this)
+        registerCliCommands(this)
 
         // Add ribbon icon to open the panel
         this.addRibbonIcon('tablet', 'Open reMarkable panel', () => {

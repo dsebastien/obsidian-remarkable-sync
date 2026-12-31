@@ -344,11 +344,7 @@ describe('the answer is always one safe line', () => {
             `Unexpected token, "${TOKEN.slice(0, 20)}"... is not valid JSON`,
             'Unexpected token, "[hidden]"... is not valid JSON'
         ],
-        ['Refused: Authorization: Bearer abc123.secret', 'Refused: Authorization: Bearer [hidden]'],
-        [
-            'Refused by https://someone:secret@cloud.example.com/sync?signature=secret',
-            'Refused by https://cloud.example.com/sync'
-        ]
+        ['Refused: Authorization: Bearer abc123.secret', 'Refused: Authorization: Bearer [hidden]']
     ])('a reason never carries a credential: %p', async (reason, safe) => {
         const fromSync = await ask('/Work', library, syncFails(reason))
         const fromListing = await syncNotebookFromCli(
@@ -357,6 +353,54 @@ describe('the answer is always one safe line', () => {
         )
         expect(fromSync.answer).toBe(`Error: Could not sync "/Work": ${safe}`)
         expect(fromListing).toBe(`Error: Could not list notebooks: ${safe}`)
+    })
+
+    test.each([
+        'https://cloud.example.com',
+        'https://cloud.example.com:3000/sync/v3/root?one=two&three=four#five',
+        'https://one:two@cloud.example.com/sync',
+        'https://one:two@three@cloud.example.com/sync',
+        'https://one:two/three@cloud.example.com/sync',
+        'https://one:two?three#four@cloud.example.com/sync',
+        `https://one:"two"'three'@cloud.example.com/sync`,
+        `https://one:two"three'four@cloud.example.com/sync`,
+        'https://one:(two)[three]{four}<five>@cloud.example.com/sync',
+        'https://one:two)]}>three@cloud.example.com/sync',
+        'https://cloud.example.com/sync(one)',
+        'https://cloud.example.com/sync?one="two"',
+        'http://[::1]',
+        'http://one:two@[::1]:3000/sync',
+        'HTTPS://CLOUD.EXAMPLE.COM/SYNC',
+        'https:one:two@cloud.example.com',
+        `https://cloud.example.com/sync?one=${TOKEN}`
+    ])('an address is left out as a whole, the sentence stays: %p', async (address) => {
+        const sentences: [string, string][] = [
+            [`Refused by ${address}`, 'Refused by [address]'],
+            [`${address} refused it, try again`, '[address] refused it, try again'],
+            [`Cannot reach ${address}: timed out.`, 'Cannot reach [address]: timed out.'],
+            [`Refused by ${address}. Try again`, 'Refused by [address]. Try again'],
+            [`Moved from ${address} to ${address}, stop`, 'Moved from [address] to [address], stop']
+        ]
+        for (const [reason, safe] of sentences) {
+            const { answer } = await ask('/Work', library, syncFails(reason))
+            expect(answer).toBe(`Error: Could not sync "/Work": ${safe}`)
+        }
+        const listing = failedListing(`Refused by ${address}`)
+        const { host } = fakeSyncHost({ listing: () => Promise.resolve(listing) })
+        expect(await syncNotebookFromCli(host, { name: '/Work' })).toBe(
+            'Error: Could not list notebooks: Refused by [address]'
+        )
+    })
+
+    test.each([
+        ['Refused ("https://cloud.example.com/sync").', 'Refused ("[address]").'],
+        ["Refused: 'https://cloud.example.com/sync', stop", "Refused: '[address]', stop"],
+        ['Refused [https://cloud.example.com/sync] twice', 'Refused [[address]] twice'],
+        ['See <https://cloud.example.com/sync>!', 'See <[address]>!'],
+        ['Only http: or https: is possible', 'Only http: or https: is possible']
+    ])('quotes and brackets around an address stay: %p', async (reason, safe) => {
+        const { answer } = await ask('/Work', library, syncFails(reason))
+        expect(answer).toBe(`Error: Could not sync "/Work": ${safe}`)
     })
 
     test('an ordinary reason stays as it is', async () => {

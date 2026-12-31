@@ -1,4 +1,5 @@
-import { test, expect, describe } from 'bun:test'
+import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import * as obsidian from 'obsidian'
 import type { Vault } from 'obsidian'
 import { renderAndWritePages, resolvePdfImageFormat } from './document-output.service'
 import type { DocumentOutputDeps } from './document-output.service'
@@ -7,6 +8,22 @@ import type { Page, SourceDocument } from '../../domain/notebook'
 import { DEFAULT_SETTINGS } from '../../types/plugin-settings.intf'
 import type { PluginSettings } from '../../types/plugin-settings.intf'
 import { buildDocumentPath } from './markdown-writer.service'
+import type { AnnotateFailureReason } from './pdf-annotator.service'
+
+const notices: string[] = []
+
+void mock.module('obsidian', () => ({
+    ...obsidian,
+    Notice: class {
+        constructor(message: string) {
+            notices.push(message)
+        }
+    }
+}))
+
+beforeEach(() => {
+    notices.length = 0
+})
 
 const page = (pageIndex: number): Page => ({
     pageId: `p${pageIndex}`,
@@ -26,7 +43,11 @@ interface Harness {
 }
 
 function createHarness(
-    options: { failingPages?: number[]; pdfBuildFails?: boolean; annotateFails?: boolean } = {}
+    options: {
+        failingPages?: number[]
+        pdfBuildFails?: boolean
+        annotateFails?: AnnotateFailureReason
+    } = {}
 ): Harness {
     const renderCalls: Harness['renderCalls'] = []
     const imageWrites: Harness['imageWrites'] = []
@@ -64,7 +85,7 @@ function createHarness(
         },
         annotateSourcePdf: (data, pages) => {
             annotateCalls.push({ bytes: data.byteLength, layers: pages.length })
-            if (options.annotateFails) return Promise.resolve({ failure: 'unreadable' as const })
+            if (options.annotateFails) return Promise.resolve({ failure: options.annotateFails })
             const annotatable = pages.filter((p) => p.sourcePageIndex !== undefined)
             return Promise.resolve({
                 data: new ArrayBuffer(32),
@@ -356,7 +377,7 @@ describe('source-backed documents', () => {
     })
 
     test('a failed annotation still leaves the source in the vault', async () => {
-        const h = createHarness({ annotateFails: true })
+        const h = createHarness({ annotateFails: 'unreadable' })
         const result = await runSourceBacked(h, { savePdf: true, saveImages: false }, [
             sourcePage(0, 0)
         ])
@@ -435,6 +456,60 @@ const highlightedPage = (pageIndex: number, sourcePageIndex = 0): Page => ({
     strokes: [],
     sourcePageIndex,
     highlights: [{ text: 'Some highlighted words', color: 9, rects: [] }]
+})
+
+/**
+ * A notice reaches only somebody who looks at Obsidian. A caller that cannot
+ * see it (the command line) needs the same words in the result.
+ */
+describe('an expected PDF that was not written', () => {
+    test('a notebook whose PDF cannot be built', async () => {
+        const h = createHarness({ pdfBuildFails: true })
+        const { warnings } = await run(h, { saveImages: false, savePdf: true })
+
+        expect(warnings).toEqual(['failed to build the PDF'])
+        expect(notices).toEqual(['Notebook: failed to build the PDF'])
+    })
+
+    test('a source PDF whose ink matches no page', async () => {
+        const { warnings } = await runSourceBacked(createHarness(), {}, [sourcePage(0)])
+
+        const reason =
+            'no annotated page could be matched to the source PDF; only the original was saved'
+        expect(warnings).toEqual([reason])
+        expect(notices).toEqual([`Book: ${reason}`])
+    })
+
+    test.each([
+        [
+            'needs-password',
+            'the source PDF needs a password to open, so it could not be annotated; the original was still saved'
+        ],
+        [
+            'too-large',
+            'the source PDF is too large to annotate (over 80 MB); the original was still saved'
+        ],
+        [
+            'unreadable',
+            'the source PDF could not be read, so it could not be annotated; the original was still saved'
+        ],
+        ['save-failed', 'the annotated PDF could not be written; the original was still saved']
+    ] as const)('a source PDF that cannot be annotated: %p', async (annotateFails, reason) => {
+        const h = createHarness({ annotateFails })
+        const { warnings } = await runSourceBacked(h, {}, [sourcePage(0, 0)])
+
+        expect(warnings).toEqual([reason])
+        expect(notices).toEqual([`Book: ${reason}`])
+    })
+
+    test('nothing to say when every expected file was written', async () => {
+        const notebook = await run(createHarness(), { savePdf: true })
+        const source = await runSourceBacked(createHarness(), {}, [sourcePage(0, 0)])
+        const untouched = await runSourceBacked(createHarness(), {}, [])
+
+        expect([notebook.warnings, source.warnings, untouched.warnings]).toEqual([[], [], []])
+        expect(notices).toEqual([])
+    })
 })
 
 describe('highlights note toggle', () => {

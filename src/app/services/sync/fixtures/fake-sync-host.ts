@@ -19,14 +19,24 @@ export function listedNotebook(
     }
 }
 
-/** A sync that renders `totalPages` pages, `failedPages` of which are lost. */
+/**
+ * A sync that renders `totalPages` pages, `failedPages` of which are lost, and
+ * that has something to say about its files (`warnings`).
+ */
 export function syncsPages(
     totalPages: number,
-    failedPages = 0
+    failedPages = 0,
+    warnings?: readonly string[]
 ): (onProgress: ProgressCallback) => Promise<boolean> {
     return (onProgress) => {
         onProgress({ status: 'downloading', currentPage: 0, totalPages: 0 })
-        onProgress({ status: 'done', currentPage: totalPages, totalPages, failedPages })
+        onProgress({
+            status: 'done',
+            currentPage: totalPages,
+            totalPages,
+            failedPages,
+            ...(warnings ? { warnings } : {})
+        })
         return Promise.resolve(true)
     }
 }

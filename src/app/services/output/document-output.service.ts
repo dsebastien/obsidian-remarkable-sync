@@ -82,6 +82,11 @@ export interface RenderAndWriteResult {
     typedTextNoteWritten: boolean
     /** A markdown note listing the text highlights was written */
     highlightsNoteWritten: boolean
+    /**
+     * An expected PDF that was not written, and why: the text of the notice
+     * without the name of the document, for a caller that cannot see notices.
+     */
+    warnings: readonly string[]
 }
 
 /** Suffix for the markdown note holding a document's typed text. */
@@ -208,6 +213,11 @@ export async function renderAndWritePages(
     let annotationsUnplaced = false
     let highlightsNoteWritten = false
     let typedTextNoteWritten = false
+    const warnings: string[] = []
+    const warn = (message: string): void => {
+        warnings.push(message)
+        new Notice(`${notebookName}: ${message}`)
+    }
 
     if (sourceDocument) {
         // A document built from an imported file. Assembling page images into a
@@ -249,8 +259,8 @@ export async function renderAndWritePages(
                 // Every layer was skipped. Before #47 this is what a
                 // format 1 document did, and it went unreported.
                 annotationsUnplaced = true
-                new Notice(
-                    `${notebookName}: no annotated page could be matched to the source PDF; only the original was saved`
+                warn(
+                    'no annotated page could be matched to the source PDF; only the original was saved'
                 )
                 log(
                     `${notebookName}: ${annotated.skippedPages} layer(s) had no source page; no annotated copy written`,
@@ -261,9 +271,7 @@ export async function renderAndWritePages(
                 // would let the failure masquerade as success. Each reason
                 // gets its own words: a vague "may be encrypted or too
                 // large" sent a reporter looking in the wrong place (#47).
-                new Notice(
-                    `${notebookName}: ${ANNOTATE_FAILURE_MESSAGES[outcome.failure]}; the original was still saved`
-                )
+                warn(`${ANNOTATE_FAILURE_MESSAGES[outcome.failure]}; the original was still saved`)
                 log(
                     `${notebookName}: could not annotate the source PDF (${outcome.failure})`,
                     'warn'
@@ -282,7 +290,7 @@ export async function renderAndWritePages(
             )
             pdfWritten = true
         } else {
-            new Notice(`${notebookName}: failed to build the PDF`)
+            warn('failed to build the PDF')
             log(`Failed to build the PDF for ${notebookName}`, 'error')
         }
     }
@@ -332,6 +340,7 @@ export async function renderAndWritePages(
         annotatedWritten,
         annotationsUnplaced,
         highlightsNoteWritten,
-        typedTextNoteWritten
+        typedTextNoteWritten,
+        warnings
     }
 }

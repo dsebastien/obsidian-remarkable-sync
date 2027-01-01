@@ -467,3 +467,72 @@ describe('extractPageAssets', () => {
         expect(extractPageAssets(new Map([['loose.png', ASSET]])).size).toBe(0)
     })
 })
+
+describe('page templates', () => {
+    const parse = (
+        content: Record<string, unknown>,
+        extra: Record<string, ArrayBuffer> = {}
+    ): ReturnType<typeof parseDocument> =>
+        parseDocument(
+            new Map(
+                Object.entries({
+                    'd.metadata': toBuffer(METADATA),
+                    'd.content': toBuffer(JSON.stringify(content)),
+                    'd/a.rm': createRmHeader(),
+                    'd/b.rm': createRmHeader(),
+                    ...extra
+                })
+            ),
+            'd'
+        )
+    const lined = (id: string, idx: string): Record<string, unknown> => ({
+        id,
+        idx: { value: idx },
+        template: { timestamp: '1:1', value: 'P Lines medium' }
+    })
+
+    test('a page gets its own template, whatever the order of the pages', () => {
+        const pages = [{ ...lined('a', 'bb') }, { id: 'b', idx: { value: 'ba' } }]
+        const result = parse({ fileType: 'notebook', orientation: 'landscape', cPages: { pages } })
+        expect(result?.pages.map((page) => [page.pageId, page.template])).toEqual([
+            ['b', undefined],
+            ['a', { name: 'P Lines medium', page: { width: 1872, height: 1404 } }]
+        ])
+    })
+
+    test('format 1 takes it from .pagedata', () => {
+        const result = parse(
+            { fileType: 'notebook', pages: ['a', 'b'] },
+            { 'd.pagedata': toBuffer('Blank\nP Grid small\n') }
+        )
+        expect(result?.pages.map((page) => page.template?.name)).toEqual([
+            undefined,
+            'P Grid small'
+        ])
+    })
+
+    test('a page of an imported PDF has the PDF; only an inserted page has a template', () => {
+        const pages = [{ ...lined('a', 'ba'), redir: { value: 0 } }, lined('b', 'bb')]
+        const result = parse({ fileType: 'pdf', cPages: { pages } }, { 'd.pdf': toBuffer('%PDF') })
+        expect(result?.pages.map((page) => page.template?.name)).toEqual([
+            undefined,
+            'P Lines medium'
+        ])
+    })
+
+    test('a background that is hidden on the device stays hidden', () => {
+        const info = Uint8Array.fromHex('1c060000001f00002f00002c050000001f00002100')
+        const block = new Uint8Array([info.length, 0, 0, 0, 0, 0, 1, 0x0d, ...info])
+        const file = new Uint8Array(RM_HEADER_LENGTH + block.length)
+        file.set(new Uint8Array(createRmHeader()))
+        file.set(block, RM_HEADER_LENGTH)
+        const result = parse(
+            { fileType: 'notebook', cPages: { pages: [lined('a', 'ba'), lined('b', 'bb')] } },
+            { 'd/a.rm': file.buffer }
+        )
+        expect(result?.pages.map((page) => page.template?.name)).toEqual([
+            undefined,
+            'P Lines medium'
+        ])
+    })
+})

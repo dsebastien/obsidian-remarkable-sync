@@ -8,6 +8,8 @@ import {
 import { PAGE_WIDTH, PAGE_HEIGHT } from '../../domain/rm-constants'
 import { PenType, StrokeColor } from '../../domain/notebook'
 import type { Page, PageImage, Stroke } from '../../domain/notebook'
+import type { PageBackground } from '../template/template-painter'
+import { parseVectorTemplate } from '../template/vector-template'
 
 /** Run `body` with `OffscreenCanvas` removed from the global scope. */
 function withoutOffscreenCanvas(body: () => void): void {
@@ -25,19 +27,31 @@ function withoutOffscreenCanvas(body: () => void): void {
 /** A canvas stub that records what was painted onto it. */
 class FakeCtx {
     ops: string[] = []
+    /** Every line, as its two ends in canvas pixels */
+    lines: [x1: number, y1: number, x2: number, y2: number][] = []
     fillStyle = ''
+    private origin = { x: 0, y: 0 }
+    private pen = { x: 0, y: 0 }
+    private readonly saved: { x: number; y: number }[] = []
     fillRect(): void {
         this.ops.push('fillRect')
     }
-    translate(): void {
+    translate(x: number, y: number): void {
+        this.origin = { x: this.origin.x + x, y: this.origin.y + y }
         this.ops.push('translate')
     }
     drawImage(): void {
         this.ops.push('drawImage')
     }
     beginPath(): void {}
-    moveTo(): void {}
-    lineTo(): void {}
+    moveTo(x: number, y: number): void {
+        this.pen = { x: this.origin.x + x, y: this.origin.y + y }
+    }
+    lineTo(x: number, y: number): void {
+        const from = this.pen
+        this.moveTo(x, y)
+        this.lines.push([from.x, from.y, this.pen.x, this.pen.y])
+    }
     stroke(): void {
         this.ops.push('stroke')
     }
@@ -45,8 +59,12 @@ class FakeCtx {
     fill(): void {
         this.ops.push('fill')
     }
-    save(): void {}
-    restore(): void {}
+    save(): void {
+        this.saved.push(this.origin)
+    }
+    restore(): void {
+        this.origin = this.saved.pop() ?? this.origin
+    }
     set lineWidth(_v: number) {}
     set lineCap(_v: string) {}
     set lineJoin(_v: string) {}
@@ -305,6 +323,155 @@ describe('renderPage with captured images', () => {
             await renderPage(page([], [image()]), 'png')
 
             expect([canvases[0]!.width, canvases[0]!.height]).toEqual([1404, 1872])
+        })
+    })
+})
+
+describe('renderPage with a background', () => {
+    const SHEET = { width: 1620, height: 2160 }
+    /** One line across the sheet every 500 units, starting at its top. */
+    const ruledWith = (
+        height: number,
+        failures: unknown[] = [],
+        repeat: Record<string, string> = { rows: 'infinite' }
+    ): PageBackground => ({
+        template: {
+            kind: 'vector',
+            name: 'ruled',
+            template: parseVectorTemplate(
+                JSON.stringify({
+                    items: [
+                        {
+                            type: 'group',
+                            boundingBox: { width: 'templateWidth', height },
+                            repeat,
+                            children: [{ type: 'path', data: ['M', 0, 0, 'L', 'parentWidth', 0] }]
+                        }
+                    ]
+                })
+            )
+        },
+        onFailure: (error) => failures.push(error)
+    })
+    const ruled = ruledWith(500)
+    const onSheet = (strokes: Stroke[], images: PageImage[] = []): Page => ({
+        ...page(strokes, images),
+        template: { name: 'ruled', page: SHEET }
+    })
+    const strokeTo = (x: number, y: number, from = { x: 0, y: 100 }): Stroke => {
+        const base = stroke()
+        return {
+            ...base,
+            points: [
+                { ...base.points[0]!, ...from },
+                { ...base.points[1]!, x, y }
+            ]
+        }
+    }
+
+    test('the canvas is the whole sheet, and the lines cross all of it', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            await renderPage(onSheet([strokeTo(50, 160)]), 'png', 1, ruled)
+            const { width, height, ctx } = canvases[0]!
+            expect([width, height]).toEqual([1620, 2160])
+            expect(ctx.lines.slice(0, 5)).toEqual([
+                [0, 0, 1620, 0],
+                [0, 500, 1620, 500],
+                [0, 1000, 1620, 1000],
+                [0, 1500, 1620, 1500],
+                [0, 2000, 1620, 2000]
+            ])
+        })
+    })
+
+    test('white first, then the background, then images, then ink', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            await renderPage(onSheet([stroke()], [image()]), 'png', 1, ruled)
+            const { ops } = canvases[0]!.ctx
+            expect(ops[0]).toBe('fillRect')
+            expect(ops.indexOf('stroke')).toBeLessThan(ops.indexOf('drawImage'))
+            expect(ops.lastIndexOf('stroke')).toBeGreaterThan(ops.indexOf('drawImage'))
+        })
+    })
+
+    test('the background stays under the ink when the canvas grows on every side', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            await renderPage(onSheet([strokeTo(1000, -300), strokeTo(0, 3000)]), 'png', 1, ruled)
+            const { width, height, ctx } = canvases[0]!
+            expect(width).toBeGreaterThan(2000)
+            const top = height - 3000 - 9
+            const left = (width - SHEET.width) / 2
+            // The line at the top of the sheet is where the ink at y = 0 is.
+            expect(ctx.lines).toContainEqual([left, top, left + 1620, top])
+            // One line above the sheet, and lines down to the end of the canvas.
+            expect(ctx.lines).toContainEqual([left, top - 500, left + 1620, top - 500])
+            expect(ctx.lines).toContainEqual([left, top + 3000, left + 1620, top + 3000])
+        })
+    })
+
+    test('what repeats sideways fills the canvas to both of its edges', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            const sideways = ruledWith(5000, [], { columns: 'infinite' })
+            await renderPage(onSheet([strokeTo(1000, 160)]), 'png', 1, sideways)
+            const { width, ctx } = canvases[0]!
+            const background = ctx.lines.slice(0, -1)
+            expect(Math.min(...background.map(([x]) => x))).toBeLessThanOrEqual(0)
+            expect(Math.max(...background.map(([, , x]) => x))).toBeGreaterThanOrEqual(width)
+        })
+    })
+
+    test('a page with only a background is still a blank page', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            expect(await renderPage(onSheet([]), 'png', 1, ruled)).toBeNull()
+            expect(canvases).toHaveLength(0)
+        })
+    })
+
+    test('a background does not hide that nothing else could be drawn', async () => {
+        await withStubbedCanvas({ decode: 'reject' }, async () => {
+            expect(await renderPage(onSheet([], [image()]), 'png', 1, ruled)).toBeNull()
+        })
+    })
+
+    test('without a loaded template the page is exactly as before', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            await renderPage(onSheet([stroke()]), 'png')
+            await renderPage(page([stroke()], []), 'png')
+            const [withName, without] = canvases
+            expect([withName!.width, withName!.height]).toEqual([1404, 1872])
+            expect(withName!.ctx.ops).toEqual(without!.ctx.ops)
+            expect(withName!.ctx.lines).toEqual(without!.ctx.lines)
+        })
+    })
+
+    test('a background that cannot be drawn costs the page nothing, and is reported', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            const failures: unknown[] = []
+            const result = await renderPage(
+                onSheet([strokeTo(50, 160)]),
+                'png',
+                1,
+                ruledWith(0.001, failures)
+            )
+            expect(result).not.toBeNull()
+            expect(failures).toHaveLength(1)
+            expect(canvases[0]!.ctx.lines).toHaveLength(1)
+        })
+    })
+
+    test('a sheet too large for the device falls back to the page without it', async () => {
+        await withStubbedCanvas({ decode: 'ok', maxArea: 1404 * 1872 }, async (canvases) => {
+            const failures: unknown[] = []
+            const result = await renderPage(
+                onSheet([strokeTo(50, 160)]),
+                'png',
+                1,
+                ruledWith(500, failures)
+            )
+            expect(result).not.toBeNull()
+            expect(failures).toHaveLength(1)
+            const last = canvases.at(-1)!
+            expect([last.width, last.height]).toEqual([1404, 1872])
         })
     })
 })

@@ -103,6 +103,8 @@ export function mergeLoadedSettings(loaded: unknown): PluginSettings {
         )
     }
     merged.targetFolder = loadTargetFolder(merged.targetFolder)
+    // Only ever read from, but it must not reach outside the vault either.
+    merged.templateFolder = containVaultFolderPath(merged.templateFolder)
 
     // Secret storage throws on an invalid id; a hand-edited name degrades to
     // "not paired" rather than an error on every read.

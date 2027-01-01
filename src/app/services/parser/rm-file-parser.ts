@@ -23,6 +23,7 @@ import type {
     StrokeArgb
 } from '../../domain/notebook'
 import { END_MARKER } from '../../domain/text'
+import type { PageSize } from '../../domain/page-template'
 import type { CrdtId, PageText, TextItem, TextStyle } from '../../domain/text'
 import { hasText } from './text-sequence'
 import { log } from '../../../utils/log'
@@ -42,6 +43,7 @@ export function parseRmFile(
     const highlights: Highlight[] = []
     const assetsById = new Map<string, string>()
     const placements: ImagePlacement[] = []
+    let sceneInfo: SceneInfo = {}
 
     // Validate header
     const header = reader.readString(RM_HEADER_LENGTH)
@@ -59,7 +61,7 @@ export function parseRmFile(
     while (reader.remaining >= BLOCK_HEADER_SIZE) {
         const blockStart = reader.position
         try {
-            const { stroke, highlight, text, imageAssets, placement } = parseBlock(reader)
+            const { stroke, highlight, text, imageAssets, placement, scene } = parseBlock(reader)
             if (stroke) strokes.push(stroke)
             if (highlight) highlights.push(highlight)
             if (text) pageText = text
@@ -67,6 +69,7 @@ export function parseRmFile(
                 for (const asset of imageAssets) assetsById.set(asset.assetId, asset.fileName)
             }
             if (placement) placements.push(placement)
+            if (scene) sceneInfo = scene
         } catch (error) {
             log(`Error parsing .rm block at offset ${blockStart}`, 'warn', error)
         }
@@ -87,9 +90,13 @@ export function parseRmFile(
         strokes,
         ...(images.length > 0 ? { images } : {}),
         ...(highlights.length > 0 ? { highlights } : {}),
-        ...(pageText ? { text: pageText } : {})
+        ...(pageText ? { text: pageText } : {}),
+        ...sceneInfo
     }
 }
+
+/** What a page says about itself as a sheet */
+type SceneInfo = Pick<Page, 'paperSize' | 'backgroundHidden'>
 
 /** Declares which image file backs an asset id */
 interface ImageAsset {
@@ -113,6 +120,7 @@ interface BlockResult {
     text?: PageText
     imageAssets?: ImageAsset[]
     placement?: ImagePlacement
+    scene?: SceneInfo
 }
 
 /**
@@ -201,6 +209,8 @@ function parseBlock(reader: BinaryReader): BlockResult {
         } else if (blockType === BlockType.SceneImageItemBlock) {
             const placement = parseSceneImageItemBlock(reader, blockEnd)
             if (placement) result.placement = placement
+        } else if (blockType === BlockType.SceneInfoBlock) {
+            result.scene = parseSceneInfoBlock(reader, blockEnd)
         }
     } finally {
         // Seek to block end even when the body threw. The block length is the
@@ -275,6 +285,53 @@ function readSubblock(reader: BinaryReader, end: number, index: number): number 
 function readLwwString(reader: BinaryReader, entryEnd: number): string | null {
     const end = readSubblock(reader, entryEnd, LWW_VALUE_INDEX)
     return end === null ? null : readRmString(reader, end)
+}
+
+/**
+ * Parse a SceneInfoBlock (0x0d). Layout, matching rmscene's block of the same
+ * name and real files of a Paper Pro:
+ *
+ *     tag 1 Length4    LWW id of the current layer
+ *     tag 2 Length4    LWW bool: the background is visible
+ *     tag 3 Length4    LWW bool: the root document is visible
+ *     tag 5 Length4    the sheet: uint32 width, uint32 height
+ *
+ * Later fields are optional and came with later firmware.
+ */
+function parseSceneInfoBlock(reader: BinaryReader, blockEnd: number): SceneInfo {
+    let backgroundHidden = false
+    let paperSize: PageSize | undefined
+    while (reader.position < blockEnd) {
+        const tag = readTag(reader)
+        if (tag.type !== TagType.Length4) {
+            skipTagValue(reader, tag.type)
+            continue
+        }
+        const length = reader.readUint32()
+        const end = Math.min(reader.position + length, blockEnd)
+        if (2 === tag.index) {
+            backgroundHidden = false === readLwwBool(reader, end)
+        } else if (5 === tag.index && length >= 8) {
+            paperSize = { width: reader.readUint32(), height: reader.readUint32() }
+        }
+        reader.seek(end)
+    }
+    return {
+        ...(paperSize ? { paperSize } : {}),
+        ...(backgroundHidden ? { backgroundHidden } : {})
+    }
+}
+
+/** Read an LWW bool: a timestamp id at index 1, the value at index 2. */
+function readLwwBool(reader: BinaryReader, end: number): boolean | null {
+    while (reader.position < end) {
+        const tag = readTag(reader)
+        if (LWW_VALUE_INDEX === tag.index && TagType.Byte1 === tag.type) {
+            return reader.readBool()
+        }
+        skipTagValue(reader, tag.type)
+    }
+    return null
 }
 
 /**

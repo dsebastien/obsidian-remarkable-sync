@@ -133,6 +133,8 @@ Each page with content produces an image file:
 
 The file extension matches your configured image format (`.jpeg` by default, or `.png`/`.webp`).
 
+The image shows your ink on white. Turn on **Draw page templates** to have the lines, grid or planner of the page under it; see [Page templates](configuration.md#page-templates).
+
 If **Save as PDF** is enabled, the notebook also produces:
 
 - `{NotebookName}.pdf` — every page with content, in one file, beside the image folder

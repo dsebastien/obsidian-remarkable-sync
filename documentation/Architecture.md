@@ -41,6 +41,10 @@ Domain Types (domain/)
 | `parser/document-parser.service`     | Parse file maps into Notebooks; keeps the source PDF/EPUB and page map  |
 | `renderer/stroke-renderer`           | Render individual strokes to canvas                                     |
 | `renderer/page-renderer.service`     | Render full pages to PNG/JPEG                                           |
+| `template/template.service`          | Find the template of a page: cloud entry or file in the template folder |
+| `template/vector-template`           | Read a `.template` file and lay it out as shapes (pure functions)       |
+| `template/template-expression`       | Parse the arithmetic of a `.template` file, without evaluating code     |
+| `template/template-painter`          | Draw the shapes, or an image template, on the canvas                    |
 | `output/markdown-writer.service`     | Save images and PDFs to vault; skips writes whose bytes are unchanged   |
 | `output/pdf-writer.service`          | Build a PDF from rendered pages (pdf-lib), deterministic output         |
 | `output/pdf-coordinates`             | Map .rm stroke coordinates onto a source PDF page (pure functions)      |

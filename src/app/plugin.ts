@@ -17,6 +17,8 @@ import type { RemarkableCloudService } from './services/cloud/remarkable-cloud.s
 import { createRemarkableCloudService } from './services/cloud/remarkable-cloud.service'
 import type { NotebookPipelineService } from './services/pipeline/notebook-pipeline.service'
 import { createNotebookPipelineService } from './services/pipeline/notebook-pipeline.service'
+import { createTemplateService } from './services/template/template.service'
+import type { TemplateService } from './services/template/template.service'
 import type { SyncStoreService } from './services/sync/sync-store.service'
 import { createSyncStoreService } from './services/sync/sync-store.service'
 import type { RmdocImportService } from './services/import/rmdoc-import.service'
@@ -47,6 +49,7 @@ export class RemarkableSyncPlugin extends Plugin {
     authService!: RemarkableAuthService
     tokenStore!: TokenStore
     cloudService!: RemarkableCloudService
+    templateService!: TemplateService
     pipelineService!: NotebookPipelineService
     syncStoreService!: SyncStoreService
     importService!: RmdocImportService
@@ -76,6 +79,7 @@ export class RemarkableSyncPlugin extends Plugin {
         this.authService = createRemarkableAuthService(this, this.tokenStore)
         this.cloudService = createRemarkableCloudService(this)
         this.syncStoreService = createSyncStoreService(this)
+        this.templateService = createTemplateService(this)
         this.pipelineService = createNotebookPipelineService(this)
         this.importService = createRmdocImportService(this)
         this.autoSyncService = createAutoSyncServiceForPlugin(this)

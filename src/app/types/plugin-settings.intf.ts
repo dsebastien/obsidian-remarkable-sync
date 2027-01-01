@@ -26,6 +26,17 @@ export interface PluginSettings {
      * stroke data and is not included.
      */
     saveTypedTextNote: boolean
+    /**
+     * Draw the template of a notebook page (lines, grid, planner) under the
+     * ink, in page images and in the notebook PDF.
+     */
+    renderTemplates: boolean
+    /**
+     * Vault folder with copies of the device's own template files, which are
+     * not in the cloud. `''` means there is none; templates of the cloud do
+     * not need it.
+     */
+    templateFolder: string
     imageFormat: 'png' | 'jpeg' | 'webp'
     imageQuality: number
     useRmfakecloud: boolean
@@ -60,6 +71,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     savePdf: false,
     saveHighlightsNote: false,
     saveTypedTextNote: false,
+    renderTemplates: false,
+    templateFolder: '',
     imageFormat: 'jpeg',
     imageQuality: 0.85,
     useRmfakecloud: false,

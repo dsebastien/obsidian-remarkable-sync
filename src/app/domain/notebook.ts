@@ -1,4 +1,5 @@
 import type { DeviceScreen } from './device-screen'
+import type { PageSize, PageTemplate } from './page-template'
 import type { PageText } from './text'
 
 /**
@@ -188,6 +189,16 @@ export interface Page {
      * have no counterpart in the source.
      */
     readonly sourcePageIndex?: number
+    /** The sheet the page was created on. Absent in files of older firmware. */
+    readonly paperSize?: PageSize
+    /** The user hid the background layer on the device. */
+    readonly backgroundHidden?: true
+    /**
+     * The background to draw under the page. Absent on a blank page, when the
+     * background is hidden, and on a page of an imported document, whose
+     * background is the document.
+     */
+    readonly template?: PageTemplate
 }
 
 /**

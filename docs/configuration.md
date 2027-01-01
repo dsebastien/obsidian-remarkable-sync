@@ -9,19 +9,21 @@ All settings are accessible via **Settings → Community plugins → Remarkable 
 
 ## Settings
 
-| Setting              | Type     | Default | Description                                                                      |
-| -------------------- | -------- | ------- | -------------------------------------------------------------------------------- |
-| Target folder        | text     | `""`    | Vault-relative path where output files are saved. Leave empty for vault root.    |
-| Save images          | toggle   | `true`  | Save rendered page images                                                        |
-| Save as PDF          | toggle   | `false` | Write one PDF per notebook, beside the page images (imported PDFs: always)       |
-| Save highlights note | toggle   | `false` | Write a markdown note of text highlighted on the device                          |
-| Save typed text note | toggle   | `false` | Write a markdown note of text typed on the device's keyboard                     |
-| Image format         | dropdown | `jpeg`  | Format for rendered images: JPEG, WebP, or PNG                                   |
-| Image quality        | slider   | `0.85`  | Quality for JPEG/WebP (0.1 = smallest, 1.0 = best). Hidden when PNG is selected. |
-| Use rmfakecloud      | toggle   | `false` | Connect to a self-hosted rmfakecloud server instead of the official cloud        |
-| Server URL           | text     | `""`    | Base URL of your rmfakecloud server (only shown when rmfakecloud is enabled)     |
-| Automatic sync       | toggle   | `false` | Periodically sync all notebooks that need updating in the background             |
-| Sync interval        | slider   | `30`    | Minutes between automatic syncs, 5–240 (only shown when automatic sync is on)    |
+| Setting              | Type     | Default | Description                                                                                |
+| -------------------- | -------- | ------- | ------------------------------------------------------------------------------------------ |
+| Target folder        | text     | `""`    | Vault-relative path where output files are saved. Leave empty for vault root.              |
+| Save images          | toggle   | `true`  | Save rendered page images                                                                  |
+| Save as PDF          | toggle   | `false` | Write one PDF per notebook, beside the page images (imported PDFs: always)                 |
+| Save highlights note | toggle   | `false` | Write a markdown note of text highlighted on the device                                    |
+| Save typed text note | toggle   | `false` | Write a markdown note of text typed on the device's keyboard                               |
+| Draw page templates  | toggle   | `false` | Draw the template of a page (lines, grid, planner) under your handwriting                  |
+| Template folder      | text     | `""`    | Vault folder with copies of the built-in templates (only shown when page templates are on) |
+| Image format         | dropdown | `jpeg`  | Format for rendered images: JPEG, WebP, or PNG                                             |
+| Image quality        | slider   | `0.85`  | Quality for JPEG/WebP (0.1 = smallest, 1.0 = best). Hidden when PNG is selected.           |
+| Use rmfakecloud      | toggle   | `false` | Connect to a self-hosted rmfakecloud server instead of the official cloud                  |
+| Server URL           | text     | `""`    | Base URL of your rmfakecloud server (only shown when rmfakecloud is enabled)               |
+| Automatic sync       | toggle   | `false` | Periodically sync all notebooks that need updating in the background                       |
+| Sync interval        | slider   | `30`    | Minutes between automatic syncs, 5–240 (only shown when automatic sync is on)              |
 
 ## Image Formats
 
@@ -106,6 +108,39 @@ Some notebook (text).md
 This works for any document — regular notebooks included, not only imported PDFs. Headings, bullets, checkboxes and numbered lists keep their structure in the note.
 
 Handwriting is **not** included. It is stored as strokes and stays as ink in the page image. The device's own "Convert to text" is a share action rather than an edit, so the converted text is not written back into the page and there is nothing in the file to read.
+
+## Page templates
+
+By default a page is saved as your ink on white. Turn on **Draw page templates** to have the background you chose on the device (lines, a grid, a planner) drawn under it, in page images and in the notebook PDF. It sits under everything else and is never a reason to save a page: a page without content is still skipped.
+
+Where the template comes from decides what you have to do:
+
+- **reMarkable Methods and custom templates in your cloud:** nothing. The plugin downloads a template when a page uses it.
+- **Built-in templates of the device** ("Lines medium", "Grid small", "Dayplanner", …): they are not in the cloud, and the plugin cannot ship them because they belong to reMarkable. Copy them from your own device, once.
+
+### Copy the built-in templates
+
+1. Connect to the device over SSH. The address and the password are on the device, at the end of **Settings → Help → Copyrights and licenses** (**About** on older software). Paper Pro models need developer mode for this, and turning that on erases the device, so make sure that everything is synced first.
+2. Copy the files from `/usr/share/remarkable/templates` into a folder of your vault. Over USB, for example:
+
+    ```bash
+    scp "root@10.11.99.1:/usr/share/remarkable/templates/*" "My vault/reMarkable templates/"
+    ```
+
+3. Enter that folder in **Template folder**.
+
+Keep the file names: a page only records the name of its template. The plugin reads `.template` files (current software), `.svg` and `.png` (older software), in that order when a template has several. You can copy only the ones you use. Files in subfolders are not found.
+
+If you use Obsidian Sync, turn on **Sync all other types** to have `.template` files on your other devices too.
+
+### Good to know
+
+- **Notebooks that are already synced** do not change by themselves. Sync them by hand (the sync button in the panel, or **Sync a notebook**) to add the background.
+- **A template that is missing** does not stop anything. The page is saved on white, and a notice names the template and the reason, once per session. Sync the notebook by hand when the template is there.
+- **Long pages:** lines, grids and dots continue to the end of a page that you scrolled. An `.svg` or `.png` template covers the first screen only.
+- **Image size:** with a template, a page image has the size of the page on the device, for example 1620 x 2160 on a Paper Pro. Without one it is 1404 x 1872. Both grow when you wrote past the edge.
+- **Imported PDFs and EPUBs** have no template. Their page images still contain your ink only; the annotated copy is the one with the original under it.
+- **A background that you hid on the device** is not drawn.
 
 ## Sorting the panel
 

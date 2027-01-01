@@ -29,6 +29,8 @@ export interface RemarkableCPage {
      * on the original pages and nothing on the inserted ones).
      */
     readonly redir?: { readonly value: number }
+    /** The background of the page; see `parseTemplateReference` for its value. */
+    readonly template?: { readonly value: string }
 }
 
 /**

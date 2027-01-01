@@ -241,15 +241,20 @@ export async function renderPage(
     quality = 0.85,
     background: PageBackground | null = null
 ): Promise<ArrayBuffer | null> {
+    let failure: unknown = new Error('this device cannot draw a page of that size')
     if (background) {
         try {
-            return await encodePage(page, format, quality, background)
+            const image = await encodePage(page, format, quality, background)
+            if (image) return image
         } catch (error) {
-            background.onFailure(error)
+            failure = error
         }
     }
     try {
-        return await encodePage(page, format, quality, null)
+        const image = await encodePage(page, format, quality, null)
+        // Only now is it known that the background was the reason.
+        if (image) background?.onFailure(failure)
+        return image
     } catch (error) {
         log(`Failed to render page ${page.pageIndex}`, 'error', error)
         return null

@@ -474,4 +474,31 @@ describe('renderPage with a background', () => {
             expect([last.width, last.height]).toEqual([1404, 1872])
         })
     })
+
+    test('the same when the device gives no canvas and no error', async () => {
+        await withStubbedCanvas({ decode: 'ok' }, async (canvases) => {
+            const stub = self.OffscreenCanvas
+            // Too large: a canvas without a context, as the standard allows.
+            const sparing = function (width: number, height: number): unknown {
+                return width > 1404 ? { getContext: () => null } : new stub(width, height)
+            }
+            Object.defineProperty(self, 'OffscreenCanvas', { value: sparing, configurable: true })
+            const failures: unknown[] = []
+            const background = ruledWith(500, failures)
+            expect(
+                await renderPage(onSheet([strokeTo(50, 160)]), 'png', 1, background)
+            ).not.toBeNull()
+            expect(failures).toHaveLength(1)
+            expect(canvases).toHaveLength(1)
+        })
+    })
+
+    test('a page that fails without the background too is not blamed on it', async () => {
+        await withStubbedCanvas({ decode: 'ok', maxArea: 1 }, async () => {
+            const failures: unknown[] = []
+            const background = ruledWith(500, failures)
+            expect(await renderPage(onSheet([strokeTo(50, 160)]), 'png', 1, background)).toBeNull()
+            expect(failures).toEqual([])
+        })
+    })
 })

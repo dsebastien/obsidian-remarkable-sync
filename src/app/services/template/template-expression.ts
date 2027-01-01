@@ -1,5 +1,5 @@
 /** The names an expression can use, with their values. */
-export type TemplateScope = ReadonlyMap<string, number>
+export type TemplateScope = Pick<ReadonlyMap<string, number>, 'get'>
 
 /** A compiled expression. Throws a {@link TemplateError} when it has no value. */
 export type TemplateExpression = (scope: TemplateScope) => number

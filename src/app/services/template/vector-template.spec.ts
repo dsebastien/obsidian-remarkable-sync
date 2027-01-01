@@ -271,9 +271,31 @@ describe('a file that is not as expected', () => {
         const wordy = group({ width: 1, height: 1 }, { rows: 1000 }, [
             { type: 'text', text: 'x'.repeat(20_000) }
         ])
-        for (const items of [[dense], [counted], [heavy], [wordy]]) {
+        const long = Array.from({ length: 1000 }, () => '1').join('+')
+        const sums = group({ width: 1, height: 1 }, { rows: 100_000 }, [
+            { type: 'path', data: ['M', long, long, 'L', long, long] }
+        ])
+        for (const items of [[dense], [counted], [heavy], [wordy], [sums]]) {
             expect(() => layout({ items })).toThrow('too many shapes')
         }
+    })
+
+    test('many constants do not make every cell slower', () => {
+        const constants = Array.from({ length: 20_000 }, (_, i) => ({ [`c${i}`]: i }))
+        const started = performance.now()
+        const { shapes } = layout({
+            constants,
+            items: [group({ width: 1, height: 1 }, { rows: 20_000 }, [group({}, {}, [line()])])]
+        })
+        expect(shapes).toHaveLength(20_000)
+        expect(performance.now() - started).toBeLessThan(2000)
+    })
+
+    test('a dense dot grid still draws on a page of 20 screens', () => {
+        const dot = { type: 'path', data: ['M', 0, 0, 'L', 2, 0, 'L', 2, 2, 'L', 0, 2, 'Z'] }
+        const dots = group({ width: 30, height: 30 }, { rows: 'down', columns: 'right' }, [dot])
+        const view = { bottom: 20 * PAPER_PRO.height }
+        expect(layout({ items: [dots] }, { page: PAPER_PRO, view }).shapes).toHaveLength(54 * 1440)
     })
 
     test('rows without a visible column are not walked through', () => {

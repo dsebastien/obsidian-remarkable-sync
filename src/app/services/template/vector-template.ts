@@ -65,6 +65,8 @@ interface Repeat {
 
 interface BaseItem {
     readonly visible?: TemplateExpression
+    /** What one copy of it takes of {@link MAX_WORK}, without its children */
+    readonly cost: number
 }
 
 interface GroupItem extends BaseItem {
@@ -122,11 +124,12 @@ const PATH_ARGUMENTS: Record<string, number> = { M: 2, L: 2, C: 6, Z: 0 }
 
 const MAX_NESTING = 32
 /**
- * Repeated cells, shapes, the points of paths and the letters of texts
- * together. The densest stock page needs about ten thousand, a very long one
- * many times that; a broken step such as 0.001 would otherwise freeze Obsidian.
+ * The most work in one layout, in units of {@link costOf}. Enough for the
+ * densest template known on a page of 20 screens, near the height where a
+ * canvas ends. A broken or hostile file, such as one with a step of 0.001,
+ * stops here after about two seconds and does not freeze Obsidian.
  */
-const MAX_WORK = 500_000
+const MAX_WORK = 2_000_000
 
 type Json = Record<string, unknown>
 
@@ -210,7 +213,10 @@ export function parseVectorTemplate(json: string): VectorTemplate {
 
     const parseItem = (item: unknown, depth: number): Item => {
         if (!isObject(item)) throw new TemplateError('An item is not an object')
-        const base = undefined === item['visible'] ? {} : { visible: toExpression(item['visible']) }
+        const base = {
+            cost: costOf(item),
+            ...(undefined === item['visible'] ? {} : { visible: toExpression(item['visible']) })
+        }
         switch (item['type']) {
             case 'group': {
                 if (depth >= MAX_NESTING) throw new TemplateError('Groups nested too deeply')
@@ -355,7 +361,7 @@ export function layoutVectorTemplate(
         }
     }
 
-    const scope = new Map<string, number>([
+    const names = new Map<string, number>([
         ['templateWidth', page.width],
         ['templateHeight', page.height],
         ['parentWidth', page.width],
@@ -366,7 +372,7 @@ export function layoutVectorTemplate(
         ['paperOriginY', 0]
     ])
     for (const [name, value] of template.constants) {
-        attempt(() => scope.set(name, value(scope)))
+        attempt(() => names.set(name, value(names)))
     }
 
     const drawPath = (item: PathItem, scope: TemplateScope, x: number, y: number): void => {
@@ -390,7 +396,7 @@ export function layoutVectorTemplate(
 
     const drawText = (item: TextItem, scope: TemplateScope, x: number, y: number): void => {
         const font = `${item.bold ? 'bold ' : ''}${item.size(scope)}px ${FONT_FAMILY}`
-        const withWidth = new Map(scope).set('textWidth', measureText(item.text, font))
+        const withWidth = extend(scope, { textWidth: measureText(item.text, font) })
         shapes.push({
             kind: 'text',
             text: item.text,
@@ -411,7 +417,7 @@ export function layoutVectorTemplate(
         const rows = repetitions(group.rows, scope, top, height, view.top, view.bottom)
         const columns = repetitions(group.columns, scope, left, width, view.left, view.right)
         if (rows.last < rows.first || columns.last < columns.first) return
-        const inner = new Map(scope).set('parentWidth', width).set('parentHeight', height)
+        const inner = extend(scope, { parentWidth: width, parentHeight: height })
 
         for (let row = rows.first; row <= rows.last; row++) {
             for (let column = columns.first; column <= columns.last; column++) {
@@ -428,7 +434,7 @@ export function layoutVectorTemplate(
         y: number
     ): void => {
         for (const item of items) {
-            charge(costOf(item))
+            charge(item.cost)
             attempt(() => {
                 if (item.visible && 0 === item.visible(scope)) return
                 if ('group' === item.kind) drawGroup(item, scope, x, y)
@@ -438,19 +444,32 @@ export function layoutVectorTemplate(
         }
     }
 
-    drawItems(template.items, scope, 0, 0)
+    drawItems(template.items, names, 0, 0)
     return { shapes, skipped: [...skipped] }
 }
 
-function costOf(item: Item): number {
-    switch (item.kind) {
-        case 'group':
-            return 1
-        case 'path':
-            return 1 + item.commands.length
-        case 'text':
-            return 1 + item.text.length
+/** So many characters of an expression take about as long as one point. */
+const CHARACTERS_PER_UNIT = 8
+
+/**
+ * The work in one copy of an item: one for itself, one for every value, and
+ * more for long texts, which are either drawn or worked out. The children of a
+ * group are items of their own.
+ */
+function costOf(item: Json): number {
+    const weigh = (value: unknown): number => {
+        if ('string' === typeof value) return 1 + value.length / CHARACTERS_PER_UNIT
+        if (Array.isArray(value)) return (value as unknown[]).reduce<number>(add, 0)
+        return isObject(value) ? Object.values(value).reduce<number>(add, 0) : 1
     }
+    const add = (sum: number, value: unknown): number => sum + weigh(value)
+    const { children: _children, ...own } = item
+    return 1 + weigh(own)
+}
+
+/** A scope with some names of its own. It does not copy, since a cell needs one. */
+function extend(scope: TemplateScope, own: Readonly<Record<string, number>>): TemplateScope {
+    return { get: (name) => (Object.hasOwn(own, name) ? own[name] : scope.get(name)) }
 }
 
 /** Ends the whole layout, unlike any other {@link TemplateError}. */

@@ -54,8 +54,11 @@ export function paintTemplate(
     // As in the device's own export.
     ctx.lineCap = 'square'
     ctx.lineJoin = 'bevel'
-    for (const shape of layout.shapes) paintShape(ctx, shape)
-    ctx.restore()
+    try {
+        for (const shape of layout.shapes) paintShape(ctx, shape)
+    } finally {
+        ctx.restore()
+    }
 }
 
 function paintShape(ctx: OffscreenCanvasRenderingContext2D, shape: TemplateShape): void {
@@ -112,8 +115,12 @@ function paintImage(
         return
     }
     ctx.save()
-    ctx.translate(page.width, 0)
-    ctx.rotate(Math.PI / 2)
-    ctx.drawImage(image, 0, 0, page.height, page.width)
-    ctx.restore()
+    try {
+        ctx.translate(page.width, 0)
+        ctx.rotate(Math.PI / 2)
+        ctx.drawImage(image, 0, 0, page.height, page.width)
+    } finally {
+        // The ink is drawn next, and must not be turned with it.
+        ctx.restore()
+    }
 }

@@ -88,8 +88,8 @@
         "@cantoo/pdf-lib": "2.11.1",
         "@leeoniya/ufuzzy": "1.0.19",
         "date-fns": "4.4.0",
-        "fflate": "0.8.3",
-        "immer": "11.1.21",
+        "fflate": "0.8.4",
+        "immer": "11.2.14",
         "zod": "4.6.7"
     },
     "overrides": {

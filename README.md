@@ -133,7 +133,7 @@ If something does not work, please open an issue and include your device, OS ver
 - The reMarkable device token is stored in Obsidian's secret storage, on each device, never in the vault. The plugin's `data.json` only records the secret's name, so syncing `.obsidian` (Obsidian Sync, Git, Syncthing, a cloud folder) no longer carries your credentials. The short-lived user token is kept in memory only.
 - Versions before 2.4 kept the tokens in `data.json`. Each device moves them into its own secret storage on its next start, with no action needed; the plain-text copy is removed from `data.json` 60 days later, or right away with **Settings → Remarkable Synchronizer → Remove plain-text copy now** once all your devices run this version.
 - On a device whose secret storage has no token (for example a new device after the plain-text copy is gone), the plugin shows "paired, but not on this device": connect once there. Your other devices stay connected.
-- Earlier desktop versions stored a single machine-wide `~/.remarkable-sync/token.json`; Earlier desktop versions stored a single machine-wide `~/.remarkable-sync/token.json`; that file is imported into secret storage automatically on first run and then left untouched. Remove it from **Settings → Remarkable Synchronizer → Legacy token file** once all your vaults are on this version.
+- Earlier desktop versions stored a single machine-wide `~/.remarkable-sync/token.json`; that file is imported into secret storage automatically on first run and then left untouched. Remove it from **Settings → Remarkable Synchronizer → Legacy token file** once all your vaults are on this version.
 - No telemetry or third-party analytics
 - Network requests only to reMarkable cloud (or your rmfakecloud server when enabled)
 

@@ -71,6 +71,7 @@ function createHarness(config: {
                         : new Map<string, ArrayBuffer>()
                 )
         },
+        templateService: { forDocument: (): null => null },
         syncStoreService: {
             updateState: (
                 remarkableId: string,

@@ -3,7 +3,9 @@ import { file } from 'bun'
 import * as obsidian from 'obsidian'
 import type { Vault } from 'obsidian'
 import { renderAndWritePages, resolvePdfImageFormat } from './document-output.service'
-import type { DocumentOutputDeps } from './document-output.service'
+import type { DocumentOutputDeps, RenderAndWriteOptions } from './document-output.service'
+import type { PageBackground } from '../template/template-painter'
+import type { DocumentTemplates, TemplateProblem } from '../template/template.service'
 import type { PdfPageImage } from './pdf-writer.service'
 import type { Page, SourceDocument } from '../../domain/notebook'
 import { END_MARKER } from '../../domain/text'
@@ -36,6 +38,8 @@ const page = (pageIndex: number): Page => ({
 interface Harness {
     deps: DocumentOutputDeps
     renderCalls: { pageIndex: number; format: string }[]
+    /** The background each render call got */
+    backgrounds: (PageBackground | null | undefined)[]
     imageWrites: { pageIndex: number; format: string }[]
     pdfWrites: { name: string }[]
     fileWrites: { name: string; extension: string }[]
@@ -52,6 +56,7 @@ function createHarness(
     } = {}
 ): Harness {
     const renderCalls: Harness['renderCalls'] = []
+    const backgrounds: Harness['backgrounds'] = []
     const imageWrites: Harness['imageWrites'] = []
     const pdfWrites: Harness['pdfWrites'] = []
     const fileWrites: Harness['fileWrites'] = []
@@ -60,8 +65,9 @@ function createHarness(
     const notesWritten: Harness['notesWritten'] = []
 
     const deps: DocumentOutputDeps = {
-        renderPage: (p, format): Promise<ArrayBuffer | null> => {
+        renderPage: (p, format, _quality, template): Promise<ArrayBuffer | null> => {
             renderCalls.push({ pageIndex: p.pageIndex, format: format ?? 'jpeg' })
+            backgrounds.push(template)
             if (options.failingPages?.includes(p.pageIndex)) return Promise.resolve(null)
             return Promise.resolve(new ArrayBuffer(4))
         },
@@ -101,6 +107,7 @@ function createHarness(
     return {
         deps,
         renderCalls,
+        backgrounds,
         imageWrites,
         pdfWrites,
         fileWrites,
@@ -113,7 +120,8 @@ function createHarness(
 async function run(
     harness: Harness,
     settings: Partial<PluginSettings>,
-    pages: Page[] = [page(0), page(1)]
+    pages: Page[] = [page(0), page(1)],
+    extra: Partial<RenderAndWriteOptions> = {}
 ): Promise<Awaited<ReturnType<typeof renderAndWritePages>>> {
     return renderAndWritePages(
         {
@@ -122,7 +130,8 @@ async function run(
             folderPath: 'Work',
             settings: { ...DEFAULT_SETTINGS, ...settings },
             vault: {} as Vault,
-            onPageProgress: () => {}
+            onPageProgress: () => {},
+            ...extra
         },
         harness.deps
     )
@@ -774,5 +783,84 @@ describe('highlights note link to the annotated PDF', () => {
             `rM/Work/${notebookName} (annotated).pdf`
         )
         expect(h.notesWritten[0]!.contents).toContain(`Annotated document: ${expectedLink}`)
+    })
+})
+
+describe('page backgrounds', () => {
+    const loaded = { template: { name: 'Lines' } } as PageBackground
+    const lined = (pageIndex: number): Page => ({
+        ...page(pageIndex),
+        template: { name: 'Lines', page: { width: 1404, height: 1872 } }
+    })
+
+    function fakeTemplates(problems: TemplateProblem[] = []): {
+        templates: DocumentTemplates
+        loads: string[]
+        disposed: () => number
+    } {
+        const loads: string[] = []
+        let disposed = 0
+        return {
+            loads,
+            disposed: () => disposed,
+            templates: {
+                load: ({ name }): Promise<PageBackground | null> => {
+                    loads.push(name)
+                    return Promise.resolve(problems.length > 0 ? null : loaded)
+                },
+                problems: () => problems,
+                dispose: () => void disposed++
+            }
+        }
+    }
+
+    test('go to the loose image and to the PDF, for the pages that have one', async () => {
+        const harness = createHarness()
+        const { templates, disposed } = fakeTemplates()
+        await run(
+            harness,
+            { saveImages: true, savePdf: true, imageFormat: 'webp' },
+            [lined(0), page(1)],
+            { templates }
+        )
+        expect(harness.renderCalls.map((call) => call.pageIndex)).toEqual([0, 0, 1, 1])
+        expect(harness.backgrounds).toEqual([loaded, loaded, null, null])
+        expect(disposed()).toBe(1)
+    })
+
+    test('are not fetched when no page is drawn', async () => {
+        const { templates, loads } = fakeTemplates()
+        await run(
+            createHarness(),
+            { saveImages: false, savePdf: false, saveTypedTextNote: true },
+            [lined(0)],
+            { templates }
+        )
+        expect(loads).toEqual([])
+    })
+
+    test('one that is missing does not fail the page; the notice comes once', async () => {
+        const settings = { saveImages: true, savePdf: false }
+        const first = await run(createHarness(), settings, [lined(0)], {
+            templates: fakeTemplates([{ message: 'no Lines', isNew: true }]).templates
+        })
+        const second = await run(createHarness(), settings, [lined(0)], {
+            templates: fakeTemplates([{ message: 'no Lines', isNew: false }]).templates
+        })
+        expect([first.failedPages, second.failedPages]).toEqual([0, 0])
+        expect(first.warnings).toEqual(['no Lines'])
+        expect(second.warnings).toEqual(['no Lines'])
+        expect(notices).toEqual(['Notebook: no Lines'])
+    })
+
+    test('are released when a write fails', async () => {
+        const harness = createHarness()
+        harness.deps.writePageImage = (): Promise<string> => Promise.reject(new Error('disk full'))
+        const { templates, disposed } = fakeTemplates()
+        const failed = await run(harness, { saveImages: true }, [lined(0)], { templates }).catch(
+            (error: unknown) => error
+        )
+        expect(failed).toBeInstanceOf(Error)
+        expect(disposed()).toBe(1)
     })
 })

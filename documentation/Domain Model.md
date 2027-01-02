@@ -22,6 +22,13 @@ A single page of a notebook containing stroke data.
 - `images?`: placed images. Absent on pages that have none, which is every page written before firmware 3.27
 - `sourcePageIndex?`: index of the source-document page this layer annotates. Absent for notebook pages and for pages inserted on the device
 - `highlights?`: text highlights on this page, present only on source-backed documents
+- `paperSize?`, `backgroundHidden?`: what the page file says about its sheet (block `0x0d`)
+- `template?: PageTemplate`: the background to draw, when the page has one to draw
+
+### PageTemplate
+
+- `name`: `<uuid>:<orientation>` for a template that is a cloud entry, otherwise the file name of a template of the device
+- `page: PageSize`: the sheet, turned for a landscape document
 
 ### Highlight
 
@@ -120,6 +127,8 @@ Entries whose notebook is no longer present in a fresh cloud listing are orphane
 - `saveImages`: Whether to save rendered page images
 - `savePdf`: Whether to write one PDF per notebook (default false), independent of `saveImages`
 - `saveHighlightsNote`: Whether to write a markdown note of a document's text highlights (default false)
+- `renderTemplates`: Whether to draw the template of a page under its ink (default false)
+- `templateFolder`: Vault folder with the user's copies of the device's template files (`''` = none)
 - `imageFormat`: 'png' | 'jpeg'
 - `useRmfakecloud`: Connect to rmfakecloud instead of official cloud
 - `rmfakecloudUrl`: Base URL of the rmfakecloud server

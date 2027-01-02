@@ -194,3 +194,12 @@ describe('mergeLoadedSettings target folder', () => {
         )
     })
 })
+
+describe('mergeLoadedSettings template folder', () => {
+    test('a hand-edited data.json cannot make the plugin read outside the vault', () => {
+        expect(mergeLoadedSettings({ templateFolder: '../../etc' }).templateFolder).toBe('etc')
+        expect(mergeLoadedSettings({ templateFolder: 'A/Templates' }).templateFolder).toBe(
+            'A/Templates'
+        )
+    })
+})

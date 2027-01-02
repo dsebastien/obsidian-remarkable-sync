@@ -5,6 +5,7 @@ import type { DeviceScreen } from '../../domain/device-screen'
 import type { Page, SourceDocument } from '../../domain/notebook'
 import type { PluginSettings } from '../../types/plugin-settings.intf'
 import { renderPage } from '../renderer/page-renderer.service'
+import type { DocumentTemplates } from '../template/template.service'
 import { buildPdf } from './pdf-writer.service'
 import type { PdfPageImage } from './pdf-writer.service'
 import { annotateSourcePdf, isAnnotateFailure } from './pdf-annotator.service'
@@ -61,6 +62,8 @@ export interface RenderAndWriteOptions {
      * line up with.
      */
     deviceScreen?: DeviceScreen
+    /** Where page backgrounds come from; omitted for white pages */
+    templates?: DocumentTemplates | null
 }
 
 export interface RenderAndWriteResult {
@@ -132,6 +135,18 @@ export async function renderAndWritePages(
     options: RenderAndWriteOptions,
     deps: DocumentOutputDeps = DEFAULT_DOCUMENT_OUTPUT_DEPS
 ): Promise<RenderAndWriteResult> {
+    try {
+        return await renderAndWrite(options, deps)
+    } finally {
+        // Also when a write fails: the images of templates are large.
+        options.templates?.dispose()
+    }
+}
+
+async function renderAndWrite(
+    options: RenderAndWriteOptions,
+    deps: DocumentOutputDeps
+): Promise<RenderAndWriteResult> {
     const {
         pages,
         notebookName,
@@ -140,7 +155,8 @@ export async function renderAndWritePages(
         vault,
         onPageProgress,
         sourceDocument,
-        deviceScreen
+        deviceScreen,
+        templates
     } = options
 
     const looseFormat = settings.imageFormat
@@ -164,8 +180,13 @@ export async function renderAndWritePages(
         const page = pages[i]!
         onPageProgress(i + 1, totalPages, failedPages)
 
+        const background =
+            templates && page.template && (wantImages || assemblePdf)
+                ? await templates.load(page.template)
+                : null
+
         const imageData = wantImages
-            ? await deps.renderPage(page, looseFormat, settings.imageQuality)
+            ? await deps.renderPage(page, looseFormat, settings.imageQuality, background)
             : null
 
         let pdfData: ArrayBuffer | null = null
@@ -173,7 +194,7 @@ export async function renderAndWritePages(
             pdfData =
                 wantImages && sameEncoding
                     ? imageData
-                    : await deps.renderPage(page, pdfFormat, settings.imageQuality)
+                    : await deps.renderPage(page, pdfFormat, settings.imageQuality, background)
         }
 
         // With no raster output enabled nothing is written, but the page is
@@ -233,6 +254,14 @@ export async function renderAndWritePages(
     const warn = (message: string): void => {
         warnings.push(message)
         new Notice(`${notebookName}: ${message}`)
+    }
+
+    // The ink is what matters, so a page without its background is saved all
+    // the same. A notice for every document on the same template would only
+    // repeat itself; the caller without notices gets it every time.
+    for (const problem of templates?.problems() ?? []) {
+        if (problem.isNew) warn(problem.message)
+        else warnings.push(problem.message)
     }
 
     if (sourceDocument) {

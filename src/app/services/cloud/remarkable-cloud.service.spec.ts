@@ -91,6 +91,18 @@ class FakeCloud {
         return this.entry(id, { type: 'DocumentType', visibleName: name, parent }, files, version)
     }
 
+    /** A page template: an entry of its own, with its file beside the metadata. */
+    template(id: string, name: string, version = 1): this {
+        const hash = `file-${id}-template-v${version}`
+        this.blobs.set(hash, `template v${version}`)
+        return this.entry(
+            id,
+            { type: 'TemplateType', visibleName: name, parent: '' },
+            [],
+            version
+        ).appendToIndex(id, `${hash}:0:${id}.template:0:0`, version)
+    }
+
     corruptIndex(id: string, version = 1): this {
         return this.appendToIndex(id, 'garbled', version)
     }
@@ -536,5 +548,69 @@ describe('downloadDocument against an in-memory cloud', () => {
             }
         }
         expect(await cloud.service().downloadDocument('d1')).toEqual({ error: 'rate limited' })
+    })
+})
+
+describe('downloadTemplate against an in-memory cloud', () => {
+    const withTemplate = (version = 1): FakeCloud => {
+        const cloud = new FakeCloud().doc('d1', 'One')
+        addTemplate(cloud, version)
+        return cloud
+    }
+    const addTemplate = (cloud: FakeCloud, version: number): void => {
+        cloud.template('t1', 'Engineering paper', version)
+    }
+
+    test('returns the template file of the entry', async () => {
+        expect(await withTemplate().service().downloadTemplate('t1')).toBe('template v1')
+    })
+
+    test('a template is no notebook: the listing leaves it out and stays complete', async () => {
+        const listing = await withTemplate().service().listDocuments()
+        expect(listing.notebooks.map((n) => n.id)).toEqual(['d1'])
+        expect(listing.complete).toBe(true)
+    })
+
+    test('is asked for once, until the entry changes', async () => {
+        const cloud = withTemplate()
+        const service = cloud.service()
+        await service.downloadTemplate('t1')
+        const requests = cloud.fetched.length
+        expect(await service.downloadTemplate('t1')).toBe('template v1')
+        expect(cloud.fetched).toHaveLength(requests)
+
+        addTemplate(cloud, 2)
+        await service.listDocuments()
+        expect(await service.downloadTemplate('t1')).toBe('template v2')
+    })
+
+    test('an old version that arrives after a listing is not kept as the new one', async () => {
+        const cloud = withTemplate()
+        const service = cloud.service()
+        await service.listDocuments()
+        const old = service.downloadTemplate('t1')
+        addTemplate(cloud, 2)
+        await service.listDocuments()
+        expect(await old).toBe('template v1')
+        expect(await service.downloadTemplate('t1')).toBe('template v2')
+    })
+
+    test('a failure is not kept', async () => {
+        const cloud = withTemplate()
+        const service = cloud.service()
+        cloud.failing.add('file-t1-template-v1')
+        expect(await service.downloadTemplate('t1')).toEqual({ error: 'Download failed' })
+        cloud.failing.clear()
+        expect(await service.downloadTemplate('t1')).toBe('template v1')
+    })
+
+    test('says why: it left the cloud, or the entry is something else', async () => {
+        const service = withTemplate().service()
+        expect(await service.downloadTemplate('gone')).toEqual({
+            error: 'The template is no longer in the reMarkable cloud'
+        })
+        expect(await service.downloadTemplate('d1')).toEqual({
+            error: 'The entry has no template file'
+        })
     })
 })

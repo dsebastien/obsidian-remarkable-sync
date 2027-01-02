@@ -4,16 +4,18 @@
 
 All settings are configured via **Settings → Community plugins → Remarkable Synchronizer**.
 
-| Setting         | Default     | Description                                                                               |
-| --------------- | ----------- | ----------------------------------------------------------------------------------------- |
-| Target folder   | `""` (root) | Vault-relative path where output files are saved                                          |
-| Save images     | `true`      | Save rendered page images                                                                 |
-| Image format    | `jpeg`      | Format for rendered images (`jpeg`, `webp`, or `png`). JPEG/WebP are smaller.             |
-| Image quality   | `0.85`      | Quality for JPEG/WebP (0.1–1.0). Higher = better quality, larger files. No effect on PNG. |
-| Use rmfakecloud | `false`     | Connect to a self-hosted rmfakecloud server instead of official cloud                     |
-| Server URL      | `""`        | Base URL of rmfakecloud server (only when rmfakecloud is enabled)                         |
-| Automatic sync  | `false`     | Opt-in background sync of all notebooks that need updating                                |
-| Sync interval   | `30`        | Minutes between automatic syncs (clamped 5–240; only when automatic sync is enabled)      |
+| Setting             | Default     | Description                                                                               |
+| ------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| Target folder       | `""` (root) | Vault-relative path where output files are saved                                          |
+| Save images         | `true`      | Save rendered page images                                                                 |
+| Image format        | `jpeg`      | Format for rendered images (`jpeg`, `webp`, or `png`). JPEG/WebP are smaller.             |
+| Image quality       | `0.85`      | Quality for JPEG/WebP (0.1–1.0). Higher = better quality, larger files. No effect on PNG. |
+| Draw page templates | `false`     | Draw the template of a page under its ink, in images and in the notebook PDF              |
+| Template folder     | `""`        | Vault folder with copies of the device's template files (only when page templates are on) |
+| Use rmfakecloud     | `false`     | Connect to a self-hosted rmfakecloud server instead of official cloud                     |
+| Server URL          | `""`        | Base URL of rmfakecloud server (only when rmfakecloud is enabled)                         |
+| Automatic sync      | `false`     | Opt-in background sync of all notebooks that need updating                                |
+| Sync interval       | `30`        | Minutes between automatic syncs (clamped 5–240; only when automatic sync is enabled)      |
 
 ## Authentication
 

@@ -1099,3 +1099,38 @@ describe('text highlight colour (issue #47)', () => {
         expect(highlightColour(highlight)).toBe('#FFED75')
     })
 })
+
+describe('scene info', () => {
+    /** The block of a real Paper Pro page, byte for byte, without its tail. */
+    const scene = (background: number, size = '5406000070080000'): Uint8Array =>
+        Uint8Array.fromHex(
+            `1c060000001f00002f00002c050000001f0000210${background}` +
+                `3c050000001f000021015c08000000${size}`
+        )
+    const parse = (data: Uint8Array): ReturnType<typeof parseRmFile> =>
+        parseRmFile(
+            new RmFileBuilder().writeHeader().writeBlock(BlockType.SceneInfoBlock, data).build(),
+            'page',
+            0
+        )
+
+    test('reads the sheet the page was created on', () => {
+        const page = parse(scene(1))
+        expect(page.paperSize).toEqual({ width: 1620, height: 2160 })
+        expect(page).not.toHaveProperty('backgroundHidden')
+    })
+
+    test('reads that the background is hidden', () => {
+        expect(parse(scene(0)).backgroundHidden).toBe(true)
+    })
+
+    test('a block of older firmware has neither', () => {
+        const page = parse(Uint8Array.fromHex('1c060000001f00002f0000'))
+        expect(page).not.toHaveProperty('paperSize')
+        expect(page).not.toHaveProperty('backgroundHidden')
+    })
+
+    test('a size that is cut short is no size', () => {
+        expect(parse(scene(1, '54060000'))).not.toHaveProperty('paperSize')
+    })
+})

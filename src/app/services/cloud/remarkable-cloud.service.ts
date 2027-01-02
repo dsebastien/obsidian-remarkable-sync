@@ -78,10 +78,22 @@ export interface DownloadFailure {
     readonly error: string
 }
 
+/** The files of an entry, and the version of it that they are. */
+interface DownloadedEntry {
+    readonly files: Map<string, ArrayBuffer>
+    readonly indexHash: string
+}
+
 export interface RemarkableCloudService {
     listDocuments(): Promise<DocumentListing>
     /** Every file of the document, or why not: never a partial set. */
     downloadDocument(documentId: string): Promise<Map<string, ArrayBuffer> | DownloadFailure>
+    /**
+     * The `.template` file of a page template that is an entry of the cloud.
+     * Kept for the session until the entry changes: one template is usually on
+     * the pages of many notebooks.
+     */
+    downloadTemplate(templateId: string): Promise<string | DownloadFailure>
 }
 
 /** The network calls the service makes; replaced in tests by an in-memory cloud. */
@@ -113,6 +125,9 @@ export function createRemarkableCloudService(
     // every listing only spends requests. A failed REQUEST is never cached:
     // it may succeed next time.
     let unreadableHashes = new Set<string>()
+
+    // Cache: template ID -> its file, with the entry index hash it came from.
+    const templateCache = new Map<string, { readonly hash: string; readonly json: string }>()
 
     // A notebook whose `lastModified` is not a plain integer counts as synced
     // forever (see `deriveSyncStatus`). Say so once a session, so a format
@@ -401,9 +416,10 @@ export function createRemarkableCloudService(
         }
     }
 
-    async function downloadDocument(
-        documentId: string
-    ): Promise<Map<string, ArrayBuffer> | DownloadFailure> {
+    async function downloadEntry(
+        documentId: string,
+        what: 'notebook' | 'template'
+    ): Promise<DownloadedEntry | DownloadFailure> {
         const budget = newBudget('download')
         // A stopped budget's reason (rate limited, unloaded) says more than
         // the step that noticed it.
@@ -439,7 +455,7 @@ export function createRemarkableCloudService(
                 indexHash = entryHashMap.get(documentId)
                 if (!indexHash) {
                     log(`Document ${documentId} not found in root index`, 'error')
-                    return fail('The notebook is no longer in the reMarkable cloud')
+                    return fail(`The ${what} is no longer in the reMarkable cloud`)
                 }
             } else {
                 const acquired = await plugin.authService.acquireUserToken()
@@ -509,7 +525,7 @@ export function createRemarkableCloudService(
             }
 
             log(`Downloaded ${files.size} files for document ${documentId}`, 'debug')
-            return files
+            return { files, indexHash }
         } catch (error) {
             log(`Failed to download document ${documentId}`, 'error', error)
             return fail()
@@ -518,8 +534,31 @@ export function createRemarkableCloudService(
         }
     }
 
+    async function downloadTemplate(templateId: string): Promise<string | DownloadFailure> {
+        const cached = templateCache.get(templateId)
+        if (cached && cached.hash === entryHashMap.get(templateId)) {
+            return cached.json
+        }
+
+        const downloaded = await downloadEntry(templateId, 'template')
+        if ('error' in downloaded) {
+            return downloaded
+        }
+        const data = downloaded.files.get(`${templateId}.template`)
+        if (!data) {
+            return { error: 'The entry has no template file' }
+        }
+        const json = new TextDecoder().decode(data)
+        templateCache.set(templateId, { hash: downloaded.indexHash, json })
+        return json
+    }
+
     return {
         listDocuments,
-        downloadDocument
+        downloadDocument: async (documentId) => {
+            const downloaded = await downloadEntry(documentId, 'notebook')
+            return 'error' in downloaded ? downloaded : downloaded.files
+        },
+        downloadTemplate
     }
 }

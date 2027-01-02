@@ -9,6 +9,10 @@ import {
     canvasToWebp,
     imageAssetMediaType
 } from '../../../utils/image-utils'
+import type { PageSize } from '../../domain/page-template'
+import { paintTemplate } from '../template/template-painter'
+import type { PageBackground } from '../template/template-painter'
+import type { TemplateView } from '../template/vector-template'
 import { log } from '../../../utils/log'
 
 /**
@@ -35,33 +39,36 @@ const EDGE_PADDING = 8
  * `pageHasContent` and `computePageBounds`. This is the only one that learns
  * whether an image's bytes actually decode, which is why the blank-page check
  * lives here rather than in either of the others.
+ *
+ * With a `background`, the canvas is at least the sheet the page was created on,
+ * so the background is never cropped. Without one the sheet plays no part. The
+ * template is never content: it neither makes a blank page worth saving nor
+ * hides that nothing else could be drawn.
  */
-export async function renderPageToCanvas(page: Page): Promise<OffscreenCanvas | null> {
+export async function renderPageToCanvas(
+    page: Page,
+    background: PageBackground | null = null
+): Promise<OffscreenCanvas | null> {
     if (!pageHasContent(page)) {
         return null
     }
 
-    const bounds = computePageBounds(page)
-    if (!bounds) {
-        // A content page with no drawable strokes: written entirely with the
-        // keyboard, or carrying only text highlights. Its ink layer is a
-        // blank standard page, not a render failure — returning null here
-        // made every wholly typed notebook sync as "N pages failed".
-        const canvas = new OffscreenCanvas(PAGE_WIDTH, PAGE_HEIGHT)
-        const ctx = canvas.getContext('2d')
-        if (!ctx) {
-            return null
-        }
-        ctx.fillStyle = '#FFFFFF'
-        ctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT)
-        return canvas
-    }
+    const sheet = background ? page.template?.page : undefined
+    const minWidth = sheet?.width ?? PAGE_WIDTH
+    const minHeight = sheet?.height ?? PAGE_HEIGHT
+
+    // No bounds: a content page with no drawable strokes, written entirely
+    // with the keyboard, or carrying only text highlights. Its ink layer is a
+    // blank page, not a render failure — returning null here made every wholly
+    // typed notebook sync as "N pages failed".
+    const drawn = computePageBounds(page)
+    const bounds = drawn ?? { minX: 0, maxX: 0, minY: 0, maxY: 0 }
 
     // X is centered around 0 in stroke space; keep the canvas symmetric so
-    // standard pages stay centered. Grow if any stroke reaches past
-    // ±PAGE_WIDTH/2.
+    // standard pages stay centered. Grow if any stroke reaches past the edge
+    // of the page.
     const halfWidth = Math.max(
-        PAGE_WIDTH / 2,
+        minWidth / 2,
         Math.ceil(Math.max(Math.abs(bounds.minX), Math.abs(bounds.maxX))) + EDGE_PADDING
     )
     const canvasWidth = halfWidth * 2
@@ -71,7 +78,7 @@ export async function renderPageToCanvas(page: Page): Promise<OffscreenCanvas | 
     // origin and need the context shifted down so they don't fall outside the
     // canvas. The shift is added on top of the standard bottom extent.
     const topExtra = bounds.minY < 0 ? Math.ceil(-bounds.minY) + EDGE_PADDING : 0
-    const canvasHeight = Math.max(PAGE_HEIGHT, Math.ceil(bounds.maxY) + EDGE_PADDING + topExtra)
+    const canvasHeight = Math.max(minHeight, Math.ceil(bounds.maxY) + EDGE_PADDING + topExtra)
 
     const canvas = new OffscreenCanvas(canvasWidth, canvasHeight)
     const ctx = canvas.getContext('2d')
@@ -84,6 +91,15 @@ export async function renderPageToCanvas(page: Page): Promise<OffscreenCanvas | 
 
     if (topExtra > 0) {
         ctx.translate(0, topExtra)
+    }
+
+    if (background && sheet) {
+        drawBackground(ctx, background, sheet, {
+            left: -xOffset,
+            top: -topExtra,
+            right: xOffset,
+            bottom: canvasHeight - topExtra
+        })
     }
 
     // Captured images go down first so handwriting annotating them stays on
@@ -106,12 +122,40 @@ export async function renderPageToCanvas(page: Page): Promise<OffscreenCanvas | 
     // counted it as a successful sync, which is worse than the failure it was
     // hiding. A page carrying typed text or highlights keeps its blank ink
     // layer, which is correct for it.
-    if (imagesDrawn === 0 && strokesDrawn === 0 && !pageHasNonImageContent(page)) {
+    if (drawn && imagesDrawn === 0 && strokesDrawn === 0 && !pageHasNonImageContent(page)) {
         log(`Page ${page.pageIndex + 1} had content but nothing could be drawn`, 'warn')
         return null
     }
 
     return canvas
+}
+
+/**
+ * Draw the template of a page. `visible` is the canvas in stroke space, where
+ * x is centred on the page; a template counts from the corner of its sheet.
+ *
+ * Nothing that goes wrong here may cost the page its handwriting.
+ */
+function drawBackground(
+    ctx: OffscreenCanvasRenderingContext2D,
+    { template, onFailure }: PageBackground,
+    sheet: PageSize,
+    visible: TemplateView
+): void {
+    const sheetLeft = -sheet.width / 2
+    ctx.save()
+    try {
+        ctx.translate(visible.right + sheetLeft, 0)
+        paintTemplate(ctx, template, sheet, {
+            ...visible,
+            left: visible.left - sheetLeft,
+            right: visible.right - sheetLeft
+        })
+    } catch (error) {
+        onFailure(error)
+    } finally {
+        ctx.restore()
+    }
 }
 
 /**
@@ -185,29 +229,55 @@ export const PAGE_RENDERING_UNSUPPORTED_MESSAGE =
     'This device cannot render notebook pages. Page rendering needs iOS 16.4 or later on iPhone and iPad.'
 
 /**
- * Render a page's strokes and captured images to an image
+ * Render a page's strokes and captured images to an image, on top of its
+ * background when there is one.
+ *
+ * A background makes the canvas larger, which can be more than a phone can
+ * hold. The handwriting then still gets the canvas it has without one.
  */
 export async function renderPage(
     page: Page,
     format: 'png' | 'jpeg' | 'webp' = 'jpeg',
-    quality = 0.85
+    quality = 0.85,
+    background: PageBackground | null = null
 ): Promise<ArrayBuffer | null> {
+    let failure: unknown = new Error('this device cannot draw a page of that size')
+    if (background) {
+        try {
+            const image = await encodePage(page, format, quality, background)
+            if (image) return image
+        } catch (error) {
+            failure = error
+        }
+    }
     try {
-        const canvas = await renderPageToCanvas(page)
-        if (!canvas) {
-            return null
-        }
-
-        switch (format) {
-            case 'jpeg':
-                return canvasToJpeg(canvas, quality)
-            case 'webp':
-                return canvasToWebp(canvas, quality)
-            case 'png':
-                return canvasToPng(canvas)
-        }
+        const image = await encodePage(page, format, quality, null)
+        // Only now is it known that the background was the reason.
+        if (image) background?.onFailure(failure)
+        return image
     } catch (error) {
         log(`Failed to render page ${page.pageIndex}`, 'error', error)
         return null
+    }
+}
+
+async function encodePage(
+    page: Page,
+    format: 'png' | 'jpeg' | 'webp',
+    quality: number,
+    background: PageBackground | null
+): Promise<ArrayBuffer | null> {
+    const canvas = await renderPageToCanvas(page, background)
+    if (!canvas) {
+        return null
+    }
+
+    switch (format) {
+        case 'jpeg':
+            return canvasToJpeg(canvas, quality)
+        case 'webp':
+            return canvasToWebp(canvas, quality)
+        case 'png':
+            return canvasToPng(canvas)
     }
 }

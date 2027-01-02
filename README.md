@@ -13,6 +13,7 @@ An Obsidian plugin that connects to the reMarkable cloud to list, download, and 
 - **Annotated PDFs** — documents imported onto the device sync back as the original PDF plus a copy with your handwriting drawn on it, text still selectable
 - **Text highlights** — highlights made on the device become real PDF highlight annotations, with an optional markdown note quoting them
 - **Typed text** — keyboard-typed text becomes a searchable markdown note; `[[wikilinks]]` typed on the device become real links
+- **Page templates** — optionally draw the lines, grid or planner of a page under your handwriting, in page images and in the PDF (off by default)
 - **Local .rmdoc import** — import .rmdoc files directly without cloud connection
 - **Command line** — sync one notebook by name from a script or an AI agent, through Obsidian's own command line (desktop)
 - **Automatic sync** — optional background sync of all notebooks that need updating, on a configurable interval (off by default)
@@ -88,6 +89,8 @@ See [Usage](docs/usage.md#syncing-from-the-command-line) for the answers it give
 | Save as PDF          | `false`     | One PDF per notebook (imported PDFs always get the original plus an annotated copy) |
 | Save highlights note | `false`     | Markdown note of text highlighted on the device                                     |
 | Save typed text note | `false`     | Markdown note of text typed on the device's keyboard                                |
+| Draw page templates  | `false`     | Draw the lines, grid or planner of a page under the ink                             |
+| Template folder      | `""`        | Vault folder with copies of the device's built-in template files                    |
 | Image format         | `jpeg`      | JPEG, WebP or PNG                                                                   |
 | Use rmfakecloud      | `false`     | Connect to a self-hosted rmfakecloud server instead of official cloud               |
 | Server URL           | `""`        | Base URL of your rmfakecloud server (only when rmfakecloud is enabled)              |

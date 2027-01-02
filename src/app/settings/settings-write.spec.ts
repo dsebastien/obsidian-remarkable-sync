@@ -228,3 +228,27 @@ describe('setControlValue targetFolder', () => {
         expect(h.plugin.settings.targetFolder).toBe('')
     })
 })
+
+describe('setControlValue page templates', () => {
+    test('the switch takes only a boolean', async () => {
+        const h = createHarness()
+        await h.tab.setControlValue('renderTemplates', true)
+        expect(h.tab.getControlValue('renderTemplates')).toBe(true)
+        await expectRejection(h.tab.setControlValue('renderTemplates', 'yes'), 'renderTemplates')
+        expect(h.plugin.settings.renderTemplates).toBe(true)
+    })
+
+    test('the folder follows the rules of the target folder', async () => {
+        const h = createHarness()
+        await h.tab.setControlValue('templateFolder', '  Assets/Templates/ ')
+        expect(h.tab.getControlValue('templateFolder')).toBe('Assets/Templates')
+        for (const outside of ['../../etc', '/etc']) {
+            let refused = false
+            await h.tab.setControlValue('templateFolder', outside).catch(() => {
+                refused = true
+            })
+            expect(refused).toBe(true)
+        }
+        expect(h.plugin.settings.templateFolder).toBe('Assets/Templates')
+    })
+})

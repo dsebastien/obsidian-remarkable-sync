@@ -142,6 +142,7 @@ export function createRmdocImportService(plugin: RemarkableSyncPlugin): RmdocImp
                 vault: plugin.app.vault,
                 ...(parsed.sourceDocument ? { sourceDocument: parsed.sourceDocument } : {}),
                 ...(parsed.deviceScreen ? { deviceScreen: parsed.deviceScreen } : {}),
+                templates: plugin.templateService.forDocument(),
                 onPageProgress: (currentPage, total, failed) =>
                     onProgress({
                         status: 'rendering',

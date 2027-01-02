@@ -37,6 +37,8 @@ type ControlKey =
     | 'savePdf'
     | 'saveHighlightsNote'
     | 'saveTypedTextNote'
+    | 'renderTemplates'
+    | 'templateFolder'
 
 /** Writes after which the auto-sync scheduler must re-read its settings. */
 const AUTO_SYNC_KEYS: ReadonlySet<string> = new Set(['autoSyncEnabled', 'autoSyncIntervalMinutes'])
@@ -48,7 +50,8 @@ const AUTO_SYNC_KEYS: ReadonlySet<string> = new Set(['autoSyncEnabled', 'autoSyn
 const VISIBILITY_KEYS: ReadonlySet<string> = new Set([
     'useRmfakecloud',
     'autoSyncEnabled',
-    'imageFormat'
+    'imageFormat',
+    'renderTemplates'
 ])
 
 const IMAGE_FORMATS = ['jpeg', 'webp', 'png'] as const
@@ -338,6 +341,30 @@ export class RemarkableSyncSettingTab extends PluginSettingTab {
             },
             {
                 type: 'group',
+                heading: 'Page templates',
+                items: [
+                    {
+                        name: 'Draw page templates',
+                        desc: 'Draw the background of a notebook page (lines, grid, planner) under your handwriting, in page images and in the notebook PDF. Templates from reMarkable Methods and custom templates in the cloud are downloaded when a page uses them. Notebooks that are already synced change the next time you sync them.',
+                        control: { type: 'toggle', key: 'renderTemplates' }
+                    },
+                    {
+                        name: 'Template folder',
+                        desc: 'The built-in templates of the device are not in the cloud. To have them too, copy their files from /usr/share/remarkable/templates on the device into a vault folder, and enter that folder here. Keep the file names. Files can be .template, .svg or .png.',
+                        visible: (): boolean => this.plugin.settings.renderTemplates,
+                        control: {
+                            type: 'text',
+                            key: 'templateFolder',
+                            placeholder: 'e.g., reMarkable templates',
+                            validate: (value: string): string | void =>
+                                validateVaultFolderPath(normaliseTargetFolderInput(value)) ??
+                                undefined
+                        }
+                    }
+                ]
+            },
+            {
+                type: 'group',
                 heading: 'PDF',
                 items: [
                     {
@@ -445,6 +472,10 @@ export class RemarkableSyncSettingTab extends PluginSettingTab {
                 return this.plugin.settings.saveHighlightsNote
             case 'saveTypedTextNote':
                 return this.plugin.settings.saveTypedTextNote
+            case 'renderTemplates':
+                return this.plugin.settings.renderTemplates
+            case 'templateFolder':
+                return this.plugin.settings.templateFolder
             default:
                 return undefined
         }
@@ -504,16 +535,23 @@ export class RemarkableSyncSettingTab extends PluginSettingTab {
                 break
             }
             case 'targetFolder': {
-                if (typeof value !== 'string') {
-                    throw new Error(`Setting "${key}" expects a string.`)
-                }
-                const normalised = normaliseTargetFolderInput(value)
-                const invalid = validateVaultFolderPath(normalised)
-                if (invalid) {
-                    throw new Error(invalid)
-                }
+                const next = this.expectFolder(key, value)
                 await this.plugin.updateSettings((draft) => {
-                    draft.targetFolder = normalised
+                    draft.targetFolder = next
+                })
+                break
+            }
+            case 'renderTemplates': {
+                const next = this.expectBoolean(key, value)
+                await this.plugin.updateSettings((draft) => {
+                    draft.renderTemplates = next
+                })
+                break
+            }
+            case 'templateFolder': {
+                const next = this.expectFolder(key, value)
+                await this.plugin.updateSettings((draft) => {
+                    draft.templateFolder = next
                 })
                 break
             }
@@ -596,6 +634,18 @@ export class RemarkableSyncSettingTab extends PluginSettingTab {
         }
         await this.plugin.refreshConnectionState()
         this.update()
+    }
+
+    private expectFolder(key: string, value: unknown): string {
+        if (typeof value !== 'string') {
+            throw new Error(`Setting "${key}" expects a string.`)
+        }
+        const normalised = normaliseTargetFolderInput(value)
+        const invalid = validateVaultFolderPath(normalised)
+        if (invalid) {
+            throw new Error(invalid)
+        }
+        return normalised
     }
 
     private expectBoolean(key: string, value: unknown): boolean {

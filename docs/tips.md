@@ -41,6 +41,10 @@ You can process `.rmdoc` files without any cloud connection. This is handy for:
 
 ## Troubleshooting
 
+### A page has no lines or grid in the vault
+
+Turn on **Draw page templates** and sync the notebook again by hand. If a notice says that a template is only on the device, copy its file into the vault; see [Page templates](configuration.md#page-templates).
+
 ### "Not connected" message in the panel
 
 Make sure you have run the **"Connect to reMarkable cloud"** command and entered a valid one-time code. If using rmfakecloud, verify the server URL is correct and the server is reachable.

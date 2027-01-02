@@ -1,4 +1,5 @@
 import { deviceScreenFor } from '../../domain/device-screen'
+import { extractTemplateNames, pageSizeFor } from '../../domain/page-template'
 import { log } from '../../../utils/log'
 import { parseRmFile } from './rm-file-parser'
 import type { Notebook, Page, SourceDocument } from '../../domain/notebook'
@@ -169,6 +170,7 @@ export function parseDocument(
         // Find and parse metadata
         let metadata: RemarkableDocumentMetadata | null = null
         let content: RemarkableDocumentContent | null = null
+        let pagedata: string | undefined
 
         for (const [path, data] of files) {
             if (path.endsWith('.metadata')) {
@@ -177,6 +179,8 @@ export function parseDocument(
             } else if (path.endsWith('.content')) {
                 const text = new TextDecoder().decode(data)
                 content = JSON.parse(text) as RemarkableDocumentContent
+            } else if (path.endsWith('.pagedata')) {
+                pagedata = new TextDecoder().decode(data)
             }
         }
 
@@ -208,6 +212,7 @@ export function parseDocument(
         const missingSource =
             !sourceDocument && ('pdf' === fileType || 'epub' === fileType) ? fileType : undefined
         const sourcePageMap = extractSourcePageMap(content)
+        const templateNames = extractTemplateNames(content, pagedata)
 
         // Parse each page's .rm file
         const pages: Page[] = []
@@ -230,7 +235,18 @@ export function parseDocument(
             try {
                 const page = parseRmFile(rmData, pageId, i, assetsByPageId.get(pageId))
                 const sourcePageIndex = sourcePageMap.get(pageId)
-                pages.push(undefined === sourcePageIndex ? page : { ...page, sourcePageIndex })
+                const templateName = page.backgroundHidden ? undefined : templateNames.get(pageId)
+                if (undefined !== sourcePageIndex) {
+                    pages.push({ ...page, sourcePageIndex })
+                } else if (undefined !== templateName) {
+                    const template = {
+                        name: templateName,
+                        page: pageSizeFor(page.paperSize, content)
+                    }
+                    pages.push({ ...page, template })
+                } else {
+                    pages.push(page)
+                }
             } catch (error) {
                 unreadablePages++
                 log(`Failed to parse page ${pageId}`, 'warn', error)

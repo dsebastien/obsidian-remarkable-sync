@@ -51,6 +51,8 @@ void moduleMocker.module('obsidian', () => ({
     },
     App: class App {},
     TFile: class TFile {},
+    normalizePath: (path: string) => path,
+    arrayBufferToBase64: (data: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(data))),
     Plugin: class Plugin {},
     PluginSettingTab: class PluginSettingTab {},
     // Used by the what's-new view to render the bundled changelog.

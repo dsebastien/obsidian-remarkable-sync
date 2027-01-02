@@ -107,7 +107,8 @@ export function fakeSyncHost(options: {
                         ? options.listing()
                         : Promise.resolve(describeListing(options.notebooks ?? [], 0))
                 },
-                downloadDocument: () => Promise.reject(new Error('Not used'))
+                downloadDocument: () => Promise.reject(new Error('Not used')),
+                downloadTemplate: () => Promise.reject(new Error('Not used'))
             },
             pipelineService: {
                 processNotebook: (notebook, onProgress) => {
